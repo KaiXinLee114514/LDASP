@@ -66,8 +66,8 @@ python3/gcc/g++/make/libc6-dev/ca-certificates/netbase。
 ```
 
 补丁内容（详见 `patches/README.md`）：
-- **内核 DTB fstab**：`kernel/xiaomi/msm8998` 的 `arch/arm64/boot/dts/qcom/msm8998-qrd.dtsi`
-  里 `android,fstab` 的 system 挂载标志 `ro` → `rw`（第一阶段的 `/system`、`/vendor` 由 DTB 挂载）
+- **内核 DTB fstab**：`kernel/xiaomi/msm8998` 的 `arch/arm/boot/dts/qcom/xiaomi/msm8998.dtsi`
+  里 `android,fstab` 的 system/vendor `mnt_flags` `ro` → `rw`，`fsmgr_flags` `wait,verify` → `wait`（第一阶段的 `/system`、`/vendor` 由 DTB 挂载）
 - **device tree**：`device/xiaomi/msm8998-common` 的 `BoardConfigCommon.mk` 确认 `BOARD_AVB_ENABLE=false`
   （LOS 20 已默认）；fstab.qcom 里 system/vendor 的 `ro,barrier=1 wait,recoveryonly` 去掉 `ro`（recovery 阶段用）
 - 其它：确认没有 `BOARD_EXT4_SHARE_DUP_BLOCKS`（ext4 去重会阻碍 rw）

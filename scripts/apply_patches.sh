@@ -35,7 +35,7 @@ for p in "${PATCHES[@]}"; do
 done
 
 echo ">>> verification"
-KDIR="$SRC/kernel/xiaomi/msm8998/arch/arm64/boot/dts/qcom"
+KDIR="$SRC/kernel/xiaomi/msm8998/arch/arm/boot/dts/qcom"
 if ls "$KDIR"/*.dtsi >/dev/null 2>&1; then
     grep -rn 'mnt_flags' "$KDIR" | grep -E 'ro,|rw,' | head -10 || true
 fi

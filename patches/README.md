@@ -7,7 +7,7 @@
 
 | 文件 | 目标 | 作用 |
 |---|---|---|
-| `rw-system-kernel-dts.patch` | `kernel/xiaomi/msm8998/arch/arm64/boot/dts/qcom/*.dtsi` | 把第一阶段 DTB fstab 中 `system`（以及 `vendor`）的挂载标志 `ro` 改为 `rw`，使 `/system` 在 init 第一阶段就以 rw 挂载并持久生效 |
+| `rw-system-kernel-dts.patch` | `kernel/xiaomi/msm8998/arch/arm/boot/dts/qcom/xiaomi/msm8998.dtsi` | 把第一阶段 DTB fstab 中 `system`（以及 `vendor`）的 `mnt_flags` 由 `ro,barrier=1,discard` 改为 `rw,barrier=1,discard`，同时把 `fsmgr_flags` 由 `wait,verify` 改为 `wait`（关闭 legacy verity），使 `/system` 在第一阶段以 rw 挂载并持久生效 |
 | `rw-system-device.patch` | `device/xiaomi/msm8998-common/BoardConfigCommon.mk`、`rootdir/etc/fstab.qcom` | 确认 `BOARD_AVB_ENABLE=false`；fstab 里 system/vendor 的 `ro,barrier=1 wait,recoveryonly` 去掉 `ro`（recovery 阶段用） |
 
 ## 为什么需要内核补丁
@@ -24,13 +24,13 @@ fstab {
         dev = "/dev/block/platform/soc/1da4000.ufshc/by-name/system";
         type = "ext4";
         mnt_flags = "ro,barrier=1,discard";
-        fsmgr_flags = "wait";
+        fsmgr_flags = "wait,verify";
     };
     vendor { ... };
 };
 ```
 
-所以只改 `/vendor/etc/fstab.qcom` 不够：必须把 DTB 里 `mnt_flags` 的 `ro` 改成 `rw`。
+所以只改 `/vendor/etc/fstab.qcom` 不够：必须把 DTB 里 `mnt_flags` 的 `ro` 改成 `rw`，并把 `fsmgr_flags` 的 `verify` 去掉（否则第一阶段会尝试 dm-verity，而本构建 `BOARD_AVB_ENABLE := false`、分区无 verity 元数据）。
 （`apply_patches.sh` 会同时做两处；如果内核 DTS 行号随版本变化，脚本按内容替换并校验。）
 
 ## 校验
@@ -38,7 +38,7 @@ fstab {
 `apply_patches.sh` 应用后会打印检查结果：
 
 ```bash
-grep -n 'android,fstab' -A14 kernel/xiaomi/msm8998/arch/arm64/boot/dts/qcom/*.dtsi | grep -E 'mnt_flags|dev ='
+grep -n 'mnt_flags\|fsmgr_flags' kernel/xiaomi/msm8998/arch/arm/boot/dts/qcom/xiaomi/msm8998.dtsi
 ```
 
 期望 system/vendor 的 `mnt_flags` 不再包含 `ro`。

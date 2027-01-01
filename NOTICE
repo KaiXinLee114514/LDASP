@@ -1,6 +1,12 @@
 LKAndroid
 Copyright (C) 2027 KaiXinLee114514 and contributors
 
+LKAndroid original work (scripts, patches, configuration, documentation and
+project-specific code) is licensed under the MIT + NO CLAUDE License
+(MITNC-1.0), a source-available license that excludes Anthropic, PBC and its
+Affiliates from the license grant. See LICENSE. The MITNC-1.0 template is by
+The Shop: https://github.com/the-shop/mitnc (Copyright (c) 2026 The Shop).
+
 This product includes software developed by:
 - The Android Open Source Project (Apache License 2.0)
 - The LineageOS Project (Apache License 2.0)

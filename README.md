@@ -72,5 +72,14 @@ docs/DEVICE.md           刷机 / 分区 / 回滚说明
 
 ## License
 
-本项目自己的代码/脚本：Apache-2.0 / MIT（见 LICENSE）。
-LineageOS、AOSP、libvterm、Magisk、Debian 等遵循各自许可证。
+LKAndroid 项目自己原创的代码、脚本、补丁、配置与文档采用 **MITNC-1.0（MIT + NO CLAUDE License 1.0）**，全文见 [`LICENSE`](LICENSE)。
+
+- 它沿用 MIT 的宽松授权（可自由使用、修改、分发、销售），但**明确把 Anthropic 及其关联方排除在授权范围之外**（Claude、Claude Code、ClaudeBot 等不得用于访问、训练、评测、蒸馏本项目作品）。
+- 这是 **source-available（源代码可用）许可证，不是 OSI 认证的开源许可证**（因排除特定主体）。
+- 协议模板来自 [the-shop/mitnc](https://github.com/the-shop/mitnc)（MITNC-1.0，Copyright (c) 2026 The Shop），按其使用说明替换版权行。
+
+**第三方组件保留各自许可证**（详见 [`NOTICE`](NOTICE)）：
+
+- LineageOS / AOSP：Apache-2.0；LkTerminal 的 Java/JNI 源码派生自 AOSP `packages/apps/Terminal`，这些衍生部分仍按 Apache-2.0 提供。
+- libvterm：MIT；Magisk：GPLv3；Debian GNU/Linux：各自许可证；BusyBox：GPLv2。
+- 本仓库不重新授权上述第三方代码，仅对 LKAndroid 原创部分适用 MITNC-1.0。
