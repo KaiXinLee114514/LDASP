@@ -1,0 +1,70 @@
+#!/system/bin/sh
+# LKAndroid Linux chroot launcher.
+# Extracts the bundled Debian arm64 rootfs into /data/linux on first use and
+# drops you into a bash shell inside it (with /proc, /sys, /dev, /sdcard and
+# /system bound). Must run as root.
+#
+# Usage:
+#   lklinux            # interactive Debian shell (git/gcc/python3/vim/curl...)
+#   lklinux <cmd> ...  # run a single command inside the chroot
+#
+# From an unprivileged shell/app terminal, run `su -c /system/bin/lklinux`.
+
+ROOT=/data/linux
+ARCHIVE=/system/linux/lklinux.tar.gz
+BB=/system/bin/lkbusybox
+
+if [ "$(id -u)" != "0" ]; then
+    echo "lklinux: need root; run: su -c /system/bin/lklinux" >&2
+    exit 1
+fi
+
+if [ ! -x "$ROOT/bin/bash" ]; then
+    echo "lklinux: extracting Debian rootfs to $ROOT (first run, ~650 MB)..."
+    mkdir -p "$ROOT" || exit 1
+    $BB tar -xzf "$ARCHIVE" -C "$ROOT" || { echo "lklinux: extraction failed" >&2; exit 1; }
+    echo "lklinux: done."
+fi
+
+mkdir -p "$ROOT/proc" "$ROOT/sys" "$ROOT/dev" "$ROOT/dev/pts" "$ROOT/tmp" "$ROOT/sdcard"
+
+# Mount pseudo filesystems if not already mounted.
+for d in proc sys; do
+    if ! grep -q " $ROOT/$d " /proc/mounts 2>/dev/null; then
+        $BB mount -t "$d" "$d" "$ROOT/$d" 2>/dev/null
+    fi
+done
+# Bind /dev (Android device nodes; /dev/pts included in /dev).
+if ! grep -q " $ROOT/dev " /proc/mounts 2>/dev/null; then
+    $BB mount --bind /dev "$ROOT/dev" 2>/dev/null
+fi
+# Bind /system and /sdcard for convenience.
+mkdir -p "$ROOT/system"
+if ! grep -q " $ROOT/system " /proc/mounts 2>/dev/null; then
+    $BB mount --bind /system "$ROOT/system" 2>/dev/null
+fi
+if [ -d /sdcard ]; then
+    if ! grep -q " $ROOT/sdcard " /proc/mounts 2>/dev/null; then
+        $BB mount --bind /sdcard "$ROOT/sdcard" 2>/dev/null
+    fi
+fi
+
+# Network nameservers from Android's DNS.
+if [ -f /system/etc/hosts ]; then
+    cp -f /system/etc/hosts "$ROOT/etc/hosts" 2>/dev/null
+fi
+{ echo "nameserver 10.0.2.3"; } > "$ROOT/etc/resolv.conf" 2>/dev/null
+if [ -f /data/misc/net/resolv.conf ]; then
+    cat /data/misc/net/resolv.conf > "$ROOT/etc/resolv.conf" 2>/dev/null
+fi
+
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+export TERM="${TERM:-xterm-256color}"
+export LANG=C.UTF-8
+
+if [ "$#" -gt 0 ]; then
+    exec $BB chroot "$ROOT" /usr/bin/env PATH="$PATH" HOME=/root TERM="$TERM" LANG="$LANG" "$@"
+else
+    exec $BB chroot "$ROOT" /bin/bash -l
+fi

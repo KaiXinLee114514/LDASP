@@ -1,0 +1,31 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_library_shared {
+    name: "libjni_terminal",
+
+    srcs: [
+        "jni_init.cpp",
+        "com_android_terminal_Terminal.cpp",
+        "libvterm/src/*.c",
+    ],
+
+    local_include_dirs: [
+        "libvterm/include",
+        "libvterm/src",
+    ],
+
+    shared_libs: [
+        "liblog",
+        "libutils",
+    ],
+
+    cflags: [
+        "-Wall",
+        "-Wno-unused-parameter",
+        "-Wno-unused-variable",
+        "-Wno-sign-compare",
+        "-Wno-missing-field-initializers",
+    ],
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Based on AOSP Terminal (Apache 2.0). Modified for LKAndroid. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     package="com.android.terminal">
+
+    <application android:label="@string/app_label"
+         android:enabled="true"
+         android:allowBackup="false">
+
+        <activity android:name=".TerminalActivity"
+             android:exported="true"
+             android:theme="@android:style/Theme.Material.NoActionBar"
+             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|density"
+             android:windowSoftInputMode="stateHidden|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

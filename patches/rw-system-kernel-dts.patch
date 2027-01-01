@@ -1,0 +1,24 @@
+--- a/kernel/xiaomi/msm8998/arch/arm/boot/dts/qcom/xiaomi/msm8998.dtsi
++++ b/kernel/xiaomi/msm8998/arch/arm/boot/dts/qcom/xiaomi/msm8998.dtsi
+@@ -75,8 +75,8 @@
+ 					compatible = "android,system";
+ 					dev = "/dev/block/platform/soc/1da4000.ufshc/by-name/system";
+ 					type = "ext4";
+-					mnt_flags = "ro,barrier=1,discard";
+-					fsmgr_flags = "wait,verify";
++					mnt_flags = "rw,barrier=1,discard";
++					fsmgr_flags = "wait";
+ 					status = "ok";
+ 				};
+ 
+@@ -84,8 +84,8 @@
+ 					compatible = "android,vendor";
+ 					dev = "/dev/block/platform/soc/1da4000.ufshc/by-name/cust";
+ 					type = "ext4";
+-					mnt_flags = "ro,barrier=1,discard";
+-					fsmgr_flags = "wait,verify";
++					mnt_flags = "rw,barrier=1,discard";
++					fsmgr_flags = "wait";
+ 					status = "ok";
+ 				};
+ 

@@ -1,0 +1,13 @@
+LKAndroid
+Copyright (C) 2027 KaiXinLee114514 and contributors
+
+This product includes software developed by:
+- The Android Open Source Project (Apache License 2.0)
+- The LineageOS Project (Apache License 2.0)
+- libvterm by Paul Evans (MIT License) — terminal emulation library
+- Magisk by topjohnwu (GPLv3) — root and boot image patching
+- Debian GNU/Linux (various licenses) — arm64 chroot userland
+- BusyBox (GPLv2) — static busybox binary (Debian package)
+
+LkTerminal's Java/JNI sources are derived from AOSP packages/apps/Terminal
+(Apache License 2.0).

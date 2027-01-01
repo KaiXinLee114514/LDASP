@@ -1,0 +1,18 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+subdirs = [
+    "jni",
+]
+
+android_app {
+    name: "LkTerminal",
+    srcs: ["src/**/*.java"],
+    jni_libs: ["libjni_terminal"],
+    optimize: {
+        enabled: false,
+    },
+    platform_apis: true,
+    certificate: "platform",
+}

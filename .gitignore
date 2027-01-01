@@ -1,0 +1,9 @@
+vendor/lkandroid/linux/lklinux.tar.gz
+vendor/lkandroid/etc/lkandroid/Magisk-*.apk
+*.img
+*.zip
+*.tar.gz
+*.log
+out/
+.ccache/
+.tmp/

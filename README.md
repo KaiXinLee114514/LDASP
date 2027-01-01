@@ -1,0 +1,76 @@
+# LKAndroid
+
+**Linux Kernel Android** — 给小米 6 (sagit) 用的 Android 13 (LineageOS 20) 定制 ROM：
+保留完整 Android 生态（APK 照装、相机/通话/传感器照用），同时把 Linux 终端体验塞进系统：
+可写 `/system`、自带终端 App（root 一键切换）、预装 GNU 工具链与 Debian arm64 chroot、Magisk root。
+
+> 名字：**LK** = Linux Kernel（不是某人名字缩写）。
+
+## 特性
+
+- **Base**: LineageOS 20 (Android 13, AOSP `android-13.0.0_r75`) for `sagit` / `msm8998`
+- **可写 /system**: ext4 根分区 + 关闭 AVB/verity，无动态分区/super，system 挂载为 `rw`（修改重启后保持）
+- **LkTerminal**: 内置终端 App（libvterm 渲染 + PTY），顶部工具栏含 **ROOT / Esc / Tab / Ctrl-C / Ctrl-D / 方向键 / 键盘**；
+  ROOT 按钮直接 `su`，root 后可用 `vi`/`nano` 改 `/system` 文件
+- **预装工具**: `/system/bin/lkbusybox`（静态 busybox，含 tar/gzip/chroot/mount/vi/sh 等）
+- **Debian arm64 chroot**: `/system/bin/lklinux` 首次运行把压缩包解到 `/data/linux`，进去就是 bash + git + gcc + python3 + vim + curl + wget（完整 Debian trixie userland，可 apt）
+- **Magisk**: 内置 Magisk v31.1 root（boot.img 已打补丁，附 Magisk App）
+- **无 GApps**（如需可自行刷入 MindTheGapps for Android 13 arm64）
+
+## 目录
+
+```
+vendor/lkandroid/        放进 AOSP 源码树的 vendor 目录（产品定义 + LkTerminal + 脚本）
+manifest/lk_sagit.xml    repo local manifest（sagit 设备树/内核/vendor）
+scripts/                 构建与打补丁脚本
+patches/                 对设备树 / 内核的修改（rw /system 等）
+docs/BUILD.md            从零构建步骤（约 2–4 小时，~120GB 磁盘）
+docs/DEVICE.md           刷机 / 分区 / 回滚说明
+```
+
+## 快速开始（刷机）
+
+> 需要已解锁 Bootloader 的小米 6（sagit），电脑装好 fastboot/adb。
+
+1. 下载 Releases 里的 `lineage-20.0-*-UNOFFICIAL-sagit.zip` 与 `magisk-boot.img`。
+2. 手机进 fastboot：`adb reboot bootloader`（或关机按住 音量下+电源）。
+3. 刷 boot：`fastboot flash boot magisk-boot.img`；`fastboot reboot recovery` 或刷整包：
+   - 方式 A（推荐）：刷 LineageOS recovery 后 `adb sideload lineage-20.0-*.zip`，再 `fastboot flash boot magisk-boot.img`
+   - 方式 B：解包 zip 的 `system.img`/`vendor.img` 分别 `fastboot flash system/vendor`，再刷 boot
+4. 首次开机后在应用列表找到 **LkTerminal**，打开 → 点 **ROOT** → 显示 `#` 即 root 成功。
+5. 终端里输入 `su -c lklinux` 进入 Debian；或 `su -c 'vi /system/build.prop'` 直接改系统。
+
+> ⚠️ 首次刷机前请用 TWRP/官方工具备份好 `persist`、`modem` 等分区，并确认手机无小米账号锁。
+
+## 构建
+
+见 [docs/BUILD.md](docs/BUILD.md)。摘要：
+
+```bash
+./scripts/setup_repo.sh ~/lkandroid/los20      # 装依赖 + repo init + sync（~40GB 源码，长）
+./scripts/fetch_magisk.sh                      # 下载 Magisk v31.1 APK
+# 复制 vendor/lkandroid 到 los20/vendor/，应用 patches/
+./scripts/build.sh ~/lkandroid/los20           # 编译（lunch lk_sagit-userdebug; m -j8）
+```
+
+## 设计
+
+- **为什么不用 Magisk 模块 + 只读 system？** 本项目的目标之一是真正的 `/system` 可写：直接改
+  `/system/etc/hosts`、`build.prop`、`init.*.rc`、预装 ELF/APK 都持久生效，而不是 overlay；
+  ext4 + 关 AVB 后 system 本身就是可写 ext4，只需要把挂载参数从 `ro` 改成 `rw`。
+- **终端 App** 基于 AOSP Terminal 的 Java/JNI 代码与 libvterm 0.3.3（Debian 打包源），
+  去掉 ViewPager/服务，改为单 Activity + 工具栏，并新增 `sendRaw` 给 PTY 发原始字节（`su\r`、Ctrl-C 等）。
+- **Linux 用户态**：Android 侧只放一个静态 busybox 与 rootfs 压缩包；Debian 解压到 `/data/linux`
+  （不是 /system，避免撑爆 5GB system 分区），用 `chroot` + 绑定 /dev /proc /sys /sdcard /system。
+- **为什么 Mi 6？** 骁龙 835、6GB RAM、64/128GB，LineageOS 20 官方支持，且 bootloader 可解、TWRP 成熟。
+
+## 状态
+
+- [ ] 首次构建完成（进行中）
+- [ ] 真机验证
+- [ ] 发布镜像
+
+## License
+
+本项目自己的代码/脚本：Apache-2.0 / MIT（见 LICENSE）。
+LineageOS、AOSP、libvterm、Magisk、Debian 等遵循各自许可证。
