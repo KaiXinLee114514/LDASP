@@ -70,6 +70,7 @@ sha256sum -c checksums/SHA256SUMS
 ./scripts/fetch_magisk.sh                      # 下载 Magisk v31.1 APK
 # 复制 vendor/lkandroid 到 los20/vendor/，应用 patches/
 ./scripts/build.sh ~/lkandroid/los20           # 编译（lunch lk_sagit-userdebug; m -j8）
+./scripts/verify_build.sh                      # 不开机检查产物（DTB fstab rw、system 预装文件、vendor fstab）
 ```
 
 ## 设计
