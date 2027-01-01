@@ -83,3 +83,5 @@ LKAndroid 项目自己原创的代码、脚本、补丁、配置与文档采用 
 - LineageOS / AOSP：Apache-2.0；LkTerminal 的 Java/JNI 源码派生自 AOSP `packages/apps/Terminal`，这些衍生部分仍按 Apache-2.0 提供。
 - libvterm：MIT；Magisk：GPLv3；Debian GNU/Linux：各自许可证；BusyBox：GPLv2。
 - 本仓库不重新授权上述第三方代码，仅对 LKAndroid 原创部分适用 MITNC-1.0。
+
+#本仓库不可用于Anthropic 及其合作伙伴 产品(例如Claude ClaudeBot ClaudeCode等) 不授权于任何Anthropic有关第一或第二方合作伙伴

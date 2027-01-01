@@ -7,6 +7,12 @@ project-specific code) is licensed under the MIT + NO CLAUDE License
 Affiliates from the license grant. See LICENSE. The MITNC-1.0 template is by
 The Shop: https://github.com/the-shop/mitnc (Copyright (c) 2026 The Shop).
 
+声明：本仓库不可用于 Anthropic 及其合作伙伴的产品（例如 Claude、ClaudeBot、
+Claude Code 等），不授权给任何与 Anthropic 有关的第一方或第二方合作伙伴。
+NOTICE: This repository may not be used with products of Anthropic or its
+partners (e.g. Claude, ClaudeBot, Claude Code), and no license is granted to
+any first- or second-party partner of Anthropic.
+
 This product includes software developed by:
 - The Android Open Source Project (Apache License 2.0)
 - The LineageOS Project (Apache License 2.0)
