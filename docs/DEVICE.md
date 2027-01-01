@@ -36,14 +36,14 @@ adb shell su -c 'dd if=/dev/block/bootdevice/by-name/modem of=/sdcard/modem.img'
    ```bash
    adb reboot bootloader        # 或关机后按住 音量下 + 电源
    ```
-3. 刷 recovery（用 ROM zip 里或构建产物里的 `recovery.img`，或 LineageOS 官方 recovery）。
+3. 刷 recovery（用构建产物里的 `recovery.img`（或从 ROM zip 里 `unzip` 出来））。
    ```bash
    fastboot flash recovery recovery.img
    fastboot reboot recovery     # 或 fastboot reboot 后按 音量上+电源 进 recovery
    ```
 4. 进 recovery 后 **Wipe → Format data**（会清空 userdata；从 MIUI 过来必须做），然后回主菜单：
    ```bash
-   adb sideload lineage-20.0-*-UNOFFICIAL-sagit.zip
+   adb sideload ldasp-20.0-*-sagit.zip
    ```
    `LDASP` 的 zip 会刷入 system/vendor/boot 等；完成后自动重启或手动选 Reboot。
 5. 刷 Magisk 补丁 boot：

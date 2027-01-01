@@ -32,13 +32,15 @@ docs/DEVICE.md           刷机 / 分区 / 回滚说明
 
 > 需要已解锁 Bootloader 的小米 6（sagit），电脑装好 fastboot/adb。
 
-1. 下载 Releases 里的 `lineage-20.0-*-UNOFFICIAL-sagit.zip` 与 `magisk-boot.img`。
+1. 下载 Releases 里的 `ldasp-20.0-*-sagit.zip`、`magisk-boot.img`（和 `recovery.img`；zip 里也带了一份 recovery.img / boot.img）。
 2. 手机进 fastboot：`adb reboot bootloader`（或关机按住 音量下+电源）。
-3. 刷 boot：`fastboot flash boot magisk-boot.img`；`fastboot reboot recovery` 或刷整包：
-   - 方式 A（推荐）：刷 LineageOS recovery 后 `adb sideload lineage-20.0-*.zip`，再 `fastboot flash boot magisk-boot.img`
-   - 方式 B：解包 zip 的 `system.img`/`vendor.img` 分别 `fastboot flash system/vendor`，再刷 boot
-4. 首次开机后在应用列表找到 **LkTerminal**，打开 → 点 **ROOT** → 显示 `#` 即 root 成功。
-5. 终端里输入 `su -c lklinux` 进入 Debian；或 `su -c 'vi /system/build.prop'` 直接改系统。
+3. 刷 recovery：`fastboot flash recovery recovery.img`，然后进 recovery（`fastboot reboot recovery`；若进不去就关机按 音量上+电源）。
+4. 在 recovery 里 **Wipe → Format data**（从 MIUI/其它 ROM 过来必须；会清空数据），再 `adb sideload ldasp-20.0-20270102-sagit.zip`（recovery 里选 Apply update → Apply from ADB）。
+   - 也可以不用 recovery：解包构建产物里的 `system.img` / `vendor.img`（它们是 sparse 镜像）直接 `fastboot flash system system.img && fastboot flash vendor vendor.img`，再刷 boot；但从 MIUI 过来仍需先 `fastboot -w` 清 userdata。
+5. **zip 里的 boot.img 是原版（未 root）**；sideload 完成后重进 fastboot 刷 Magisk 补丁 boot：
+   `fastboot flash boot magisk-boot.img`，然后 `fastboot reboot`。
+6. 首次开机 5–10 分钟；进系统后应用列表找到 **LkTerminal**，打开 → 点 **ROOT** → 显示 `#` 即 root 成功。
+7. 终端里输入 `su -c lklinux` 进入 Debian；或 `su -c 'vi /system/build.prop'` 直接改系统。
 
 > ⚠️ 首次刷机前请用 TWRP/官方工具备份好 `persist`、`modem` 等分区，并确认手机无小米账号锁。
 
@@ -83,9 +85,24 @@ sha256sum -c checksums/SHA256SUMS
 
 ## 状态
 
-- [ ] 首次构建完成（进行中）
-- [ ] 真机验证
-- [ ] 发布镜像
+- [x] 首次构建完成 — 2027-01-02 01:26（Debian 13 x86_64 主机，`m -j8` 03:46:10，121,516 个构建动作，`lk_sagit-userdebug`）
+- [ ] 真机验证（待刷入 Mi 6；验证项：开机、LkTerminal、`/system` rw 重启保持、Magisk root、`lklinux` chroot、相机/通话/传感器）
+- [x] 镜像产出 — `release/` 目录（GitHub Release 见仓库 Releases 页）
+
+### 本次构建产物（2027-01-02，LineageOS 20 / Android 13，userdebug）
+
+| 文件 | 大小 | SHA256 |
+|---|---|---|
+| `ldasp-20.0-20270102-sagit.zip` | 1,140,060,970 B | `f2e3b1a66770f34d07202644a8904e81189bf8be190afcdcd774703c28980f16` |
+| `magisk-boot.img` | 16,101,376 B | `7640bfbd41cbe655f86ea107b16c000cb323236aca5f05bab249d6cab1e79d75` |
+| `recovery.img` | 26,157,056 B | 见 `release/SHA256SUMS` |
+
+构建时已核验：
+- boot.img 的 DTB fstab 中 `system` 与 `vendor(/cust)` 均为 `mnt_flags = rw,barrier=1,discard`、`fsmgr_flags = wait`（`magiskboot dtb kernel_dtb print` 三个 dtb 全部生效）
+- `system.img` 为 ext4（无 `shared_blocks`），内部已确认包含 `/system/bin/lkbusybox`(1,980,608B)、`/system/bin/lklinux`(2,393B)、`/system/linux/lklinux.tar.gz`(219,064,891B)、`/system/etc/lkandroid/Magisk-v31.1.apk`(10,679,283B)、`/system/app/LkTerminal/LkTerminal.apk`(33,251B)、`/system/lib64/libjni_terminal.so`(88,128B)
+- `vendor.img` 的 `/vendor/etc/fstab.qcom` 中 system/cust 为 `rw,barrier=1`；`/vendor/etc/init/hw/init.target.rc` 走 `mount_all /vendor/etc/fstab.qcom`
+- `magisk-boot.img` 由 `magiskboot` x86_64 主机端打补丁（Magisk v31.1）：ramdisk 含 `init`(magiskinit, aarch64 static)、`overlay.d/sbin/{magisk.xz,init-ld.xz}`、`.backup/.magisk` = `KEEPVERITY=false KEEPFORCEENCRYPT=false RECOVERYMODE=false VENDORBOOT=false PREINITDEVICE=cache SHA1=3cb7917f...`
+- 未做真机启动验证（等手机连上后刷入）
 
 ## License
 
