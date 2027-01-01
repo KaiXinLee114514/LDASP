@@ -112,3 +112,5 @@ python3/gcc/g++/make/libc6-dev/ca-certificates/netbase。
 - **GitHub 访问失败**：代理节点失效时切订阅（mihomo 控制器 `127.0.0.1:9090`）。
 - **`m` 报 Java 版本错误**：`export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` 或 `EXPERIMENTAL_JAVA=21`。
 - **内存不足**：`m -j4` 或加 swapfile（`fallocate -l 16G /swapfile`）。
+- **`clang.real: error while loading shared libraries: libncurses.so.5`**：Renderscript 用旧版预编译 clang（3.8）依赖 ncurses5；Debian 12/13 默认只有 ncurses6。安装 `libncurses5` + `libtinfo5`（如从 Debian bookworm 下载 deb 解包到 `/usr/local/lib` 后 `ldconfig`）。
+- **`external/chromium-webview/prebuilt/*/webview.apk` missing**：git-lfs 对象没拉全；进对应目录 `git lfs pull`（或 `git lfs fetch` 后 `git reset --hard`），确认文件大小与 sha256 与 LFS 指针一致。
