@@ -4,7 +4,7 @@
 保留完整 Android 生态（APK 照装、相机/通话/传感器照用），同时把 Linux 终端体验塞进系统：
 可写 `/system`、自带终端 App（root 一键切换）、预装 GNU 工具链与 Debian arm64 chroot、Magisk root。
 
-> 名字：**LDASP** = Linux-distributed Android System Project。内部标识符（`vendor/lkandroid`、`lk_sagit`、`LkTerminal`、`lklinux` 等，LK = Linux Kernel）沿用历史命名，以免破坏构建与刷机脚本；旧仓库名 `LKAndroid` 由 GitHub 自动重定向。
+> **命名**：项目最初叫 **LKAndroid**（LK = Linux Kernel，即 Linux Kernel Android），想表达「Android 本身就是一个 Linux 发行版」；后来定名 **LDASP** = **Linux-distributed Android System Project**，这个 Mi 6 分支即 **LDASP for Mi 6**。为了不破坏已经跑起来的构建和刷机脚本，源码里的内部标识符（`vendor/lkandroid`、`lk_sagit`、`LkTerminal`、`lklinux` 等）保留历史命名；旧 GitHub 仓库地址 `LKAndroid` 会自动 301 重定向到 `LDASP`。
 
 ## 特性
 
