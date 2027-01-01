@@ -42,6 +42,23 @@ docs/DEVICE.md           刷机 / 分区 / 回滚说明
 
 > ⚠️ 首次刷机前请用 TWRP/官方工具备份好 `persist`、`modem` 等分区，并确认手机无小米账号锁。
 
+## 校验
+
+每个 Release 都会附带 `SHA256SUMS` 与 `MD5SUMS`（标准 `sha256sum` / `md5sum` 格式）。下载后先校验再刷：
+
+```bash
+sha256sum -c SHA256SUMS     # 推荐
+md5sum -c MD5SUMS           # 兼容老工具（MD5 已不安全）
+```
+
+源码构建用到的二进制输入（lkbusybox、Magisk APK、lklinux.tar.gz）的校验和固定在 [`checksums/`](checksums/README.md)：
+
+```bash
+sha256sum -c checksums/SHA256SUMS
+```
+
+自己打包时可用 `./scripts/make_checksums.sh <目录>` 生成这两个清单；`scripts/build.sh` 收尾会自动生成到 `release/`。
+
 ## 构建
 
 见 [docs/BUILD.md](docs/BUILD.md)。摘要：

@@ -35,3 +35,22 @@ echo ">>> building with -j$JOBS ($(date +%H:%M:%S))"
 m -j"$JOBS" 2>&1 | tee -a "$HOME/lkandroid/build.log"
 echo ">>> build done ($(date +%H:%M:%S))"
 ls -lh out/target/product/sagit/*.zip out/target/product/sagit/boot.img 2>/dev/null || true
+
+# ---- assemble release dir + checksum lists ---------------------------------
+REL="${RELEASE_DIR:-$HOME/lkandroid/release}"
+mkdir -p "$REL"
+cp -f out/target/product/sagit/lineage-*.zip "$REL/" 2>/dev/null || true
+if [ -f out/target/product/sagit/boot.img ]; then
+    if [ -f "$HOME/lkandroid/magisk_patch/magiskboot" ]; then
+        echo ">>> patching boot.img with Magisk -> $REL/magisk-boot.img"
+        "$HERE/patch_boot_magisk.sh" out/target/product/sagit/boot.img "$REL/magisk-boot.img"
+    else
+        echo "WARNING: Magisk payload missing; run scripts/fetch_magisk.sh to patch boot" >&2
+        cp -f out/target/product/sagit/boot.img "$REL/boot.img" 2>/dev/null || true
+    fi
+fi
+if [ -s "$REL"/*.zip ] 2>/dev/null || ls "$REL" >/dev/null 2>&1; then
+    echo ">>> generating SHA256SUMS / MD5SUMS in $REL"
+    "$HERE/make_checksums.sh" "$REL"
+fi
+echo ">>> release artifacts in $REL"

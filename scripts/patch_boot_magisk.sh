@@ -10,7 +10,7 @@ set -euo pipefail
 
 BOOT="${1:?usage: $0 <boot.img> [out.img]}"
 OUT="${2:-$(dirname "$BOOT")/magisk-boot.img}"
-BASE=/home/kai/lkandroid/magisk_patch
+BASE="${MAGISK_PATCH_DIR:-$HOME/lkandroid/magisk_patch}"
 WORK="$(mktemp -d /tmp/magisk-patch-XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 
