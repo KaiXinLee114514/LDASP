@@ -16,6 +16,10 @@ cc_library_shared {
         "libvterm/src",
     ],
 
+    header_libs: [
+        "jni_headers",
+    ],
+
     shared_libs: [
         "liblog",
         "libutils",
