@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build LKAndroid (lk_sagit-userdebug).
+# Build LDASP (lk_sagit-userdebug).
 #
 # Usage: ./scripts/build.sh [SRC_DIR] [JOBS]
 #   SRC_DIR default ~/lkandroid/los20

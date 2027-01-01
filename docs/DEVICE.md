@@ -45,7 +45,7 @@ adb shell su -c 'dd if=/dev/block/bootdevice/by-name/modem of=/sdcard/modem.img'
    ```bash
    adb sideload lineage-20.0-*-UNOFFICIAL-sagit.zip
    ```
-   `lkandroid` 的 zip 会刷入 system/vendor/boot 等；完成后自动重启或手动选 Reboot。
+   `LDASP` 的 zip 会刷入 system/vendor/boot 等；完成后自动重启或手动选 Reboot。
 5. 刷 Magisk 补丁 boot：
    ```bash
    adb reboot bootloader
@@ -55,7 +55,7 @@ adb shell su -c 'dd if=/dev/block/bootdevice/by-name/modem of=/sdcard/modem.img'
 6. 首次开机 5–10 分钟（首次启动较长，耐心等）。进系统后设置向导可跳过联网。
 
 > 也可以不用 recovery，直接把 zip 里的 `system.new.dat.br` 转 `system.img` 后 `fastboot flash system system.img`，
-> 但 `lkandroid` 的 full zip 用 sideload 最省事。
+> 但 `LDASP` 的 full zip 用 sideload 最省事。
 
 ## 首次开机检查
 

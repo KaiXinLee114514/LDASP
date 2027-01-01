@@ -1,5 +1,5 @@
 #!/bin/bash
-# LKAndroid: set up a LineageOS 20 source tree for Xiaomi Mi 6 (sagit).
+# LDASP: set up a LineageOS 20 source tree for Xiaomi Mi 6 (sagit).
 #
 # Usage: ./scripts/setup_repo.sh [DEST]   (default: ~/lkandroid/los20)
 #

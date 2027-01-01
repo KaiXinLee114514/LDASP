@@ -1,5 +1,5 @@
 #!/bin/bash
-# Retry-friendly repo sync for LKAndroid (LOS 20, sagit).
+# Retry-friendly repo sync for LDASP (LOS 20, sagit).
 # -j4 keeps USTC's mirror from rate-limiting us (429 bursts with -j8).
 export https_proxy=http://127.0.0.1:7890
 export http_proxy=http://127.0.0.1:7890

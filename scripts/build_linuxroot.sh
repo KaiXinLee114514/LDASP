@@ -21,7 +21,7 @@ echo "[5/6] cleanup"
 chroot "$ROOT" apt-get clean
 rm -rf "$ROOT"/var/lib/apt/lists/* "$ROOT"/var/cache/apt/archives/*.deb "$ROOT"/debootstrap "$ROOT"/usr/bin/qemu-aarch64-static
 cat > "$ROOT/etc/lklinux-release" <<'EOS'
-LKAndroid Linux (Debian arm64 chroot)
+LDASP Linux (Debian arm64 chroot)
 EOS
 echo "[6/6] tar"
 cd /home/kai/lkandroid

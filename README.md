@@ -1,10 +1,10 @@
-# LKAndroid
+# LDASP
 
-**Linux Kernel Android** — 给小米 6 (sagit) 用的 Android 13 (LineageOS 20) 定制 ROM：
+**Linux-distributed Android System Project** — **LDASP for Mi 6**：给小米 6 (sagit) 用的 Android 13 (LineageOS 20) 定制 ROM：
 保留完整 Android 生态（APK 照装、相机/通话/传感器照用），同时把 Linux 终端体验塞进系统：
 可写 `/system`、自带终端 App（root 一键切换）、预装 GNU 工具链与 Debian arm64 chroot、Magisk root。
 
-> 名字：**LK** = Linux Kernel（不是某人名字缩写）。
+> 名字：**LDASP** = Linux-distributed Android System Project。内部标识符（`vendor/lkandroid`、`lk_sagit`、`LkTerminal`、`lklinux` 等，LK = Linux Kernel）沿用历史命名，以免破坏构建与刷机脚本；旧仓库名 `LKAndroid` 由 GitHub 自动重定向。
 
 ## 特性
 
@@ -89,7 +89,7 @@ sha256sum -c checksums/SHA256SUMS
 
 ## License
 
-LKAndroid 项目自己原创的代码、脚本、补丁、配置与文档采用 **MITNC-1.0（MIT + NO CLAUDE License 1.0）**，全文见 [`LICENSE`](LICENSE)。
+LDASP 项目自己原创的代码、脚本、补丁、配置与文档采用 **MITNC-1.0（MIT + NO CLAUDE License 1.0）**，全文见 [`LICENSE`](LICENSE)。
 
 - 它沿用 MIT 的宽松授权（可自由使用、修改、分发、销售），但**明确把 Anthropic 及其关联方排除在授权范围之外**（Claude、Claude Code、ClaudeBot 等不得用于访问、训练、评测、蒸馏本项目作品）。
 - 这是 **source-available（源代码可用）许可证，不是 OSI 认证的开源许可证**（因排除特定主体）。
@@ -99,6 +99,6 @@ LKAndroid 项目自己原创的代码、脚本、补丁、配置与文档采用 
 
 - LineageOS / AOSP：Apache-2.0；LkTerminal 的 Java/JNI 源码派生自 AOSP `packages/apps/Terminal`，这些衍生部分仍按 Apache-2.0 提供。
 - libvterm：MIT；Magisk：GPLv3；Debian GNU/Linux：各自许可证；BusyBox：GPLv2。
-- 本仓库不重新授权上述第三方代码，仅对 LKAndroid 原创部分适用 MITNC-1.0。
+- 本仓库不重新授权上述第三方代码，仅对 LDASP 原创部分适用 MITNC-1.0。
 
 #本仓库不可用于Anthropic 及其合作伙伴 产品(例如Claude ClaudeBot ClaudeCode等) 不授权于任何Anthropic有关第一或第二方合作伙伴

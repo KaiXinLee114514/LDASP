@@ -1,5 +1,5 @@
 #!/bin/bash
-# Apply LKAndroid patches to a LineageOS 20 source tree (idempotent).
+# Apply LDASP patches to a LineageOS 20 source tree (idempotent).
 #
 # Usage: ./scripts/apply_patches.sh [SRC_DIR]   (default: ~/lkandroid/los20)
 set -euo pipefail

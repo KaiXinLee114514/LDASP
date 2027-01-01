@@ -1,4 +1,4 @@
-# 构建 LKAndroid
+# 构建 LDASP
 
 目标：在 Debian 13 (trixie) x86_64 主机上从 LineageOS 20 源码编出 `lk_sagit-userdebug`。
 
@@ -103,8 +103,8 @@ python3/gcc/g++/make/libc6-dev/ca-certificates/netbase。
 
 ## 7. 发布
 
-- 把 `lineage-20.0-*.zip` 改名为 `lkandroid-20.0-*-sagit.zip`，附 `magisk-boot.img`
-- 上传 GitHub Releases（仓库 `KaiXinLee114514/LKAndroid`）
+- 把 `lineage-20.0-*.zip` 改名为 `ldasp-20.0-*-sagit.zip`，附 `magisk-boot.img`
+- 上传 GitHub Releases（仓库 `KaiXinLee114514/LDASP`）
 
 ## 常见问题
 
