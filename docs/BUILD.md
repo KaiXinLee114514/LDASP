@@ -82,8 +82,12 @@ python3/gcc/g++/make/libc6-dev/ca-certificates/netbase。
 #   cd los20
 #   source build/envsetup.sh
 #   lunch lk_sagit-userdebug
+#   export LINEAGE_BUILD=sagit   # 产品名不是 lineage_*，手动设给 vendor/lineage 配置用
 #   m -j8
 ```
+
+> **注意**：`LINEAGE_BUILD` 必须为 `sagit`，否则 `vendor/lineage` 的 soong 配置不会加载
+> （报错 `unknown variable '$(PATH_OVERRIDE_SOONG)'`）。`scripts/build.sh` 已自动导出。
 
 首次编译 2–4 小时（16 线程）。产物在 `out/target/product/sagit/`：
 `lineage-20.0-*-UNOFFICIAL-sagit.zip`、`boot.img`、`system.img`、`vendor.img`。

@@ -31,6 +31,9 @@ fi
 # shellcheck disable=SC1091
 source build/envsetup.sh
 lunch "lk_sagit-userdebug"
+# LineageOS envsetup only sets LINEAGE_BUILD for products named lineage_*;
+# our product is lk_sagit, so export it explicitly to enable vendor/lineage config.
+export LINEAGE_BUILD=sagit
 echo ">>> building with -j$JOBS ($(date +%H:%M:%S))"
 m -j"$JOBS" 2>&1 | tee -a "$HOME/lkandroid/build.log"
 echo ">>> build done ($(date +%H:%M:%S))"
