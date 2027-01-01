@@ -16,14 +16,14 @@ PRODUCT_BRAND := Xiaomi
 PRODUCT_MODEL := MI 6
 PRODUCT_MANUFACTURER := Xiaomi
 
-# Terminal app
+# Terminal app + Magisk APK (BUILD_PREBUILT from Android.mk)
 PRODUCT_PACKAGES += \
-    LkTerminal
+    LkTerminal \
+    Magisk-v31.1
 
 # Linux-on-Android extras under /system
 PRODUCT_COPY_FILES += \
     vendor/lkandroid/linux/lklinux.tar.gz:$(TARGET_COPY_OUT_SYSTEM)/linux/lklinux.tar.gz \
     vendor/lkandroid/bin/lkbusybox:$(TARGET_COPY_OUT_SYSTEM)/bin/lkbusybox \
     vendor/lkandroid/bin/lklinux:$(TARGET_COPY_OUT_SYSTEM)/bin/lklinux \
-    vendor/lkandroid/etc/lkandroid/Magisk-v31.1.apk:$(TARGET_COPY_OUT_SYSTEM)/etc/lkandroid/Magisk-v31.1.apk \
     vendor/lkandroid/etc/lkandroid/README.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/lkandroid/README.txt
