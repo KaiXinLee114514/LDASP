@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/ldasp-for-mi6.png" alt="LDASP For Mi 6 — Linux-distributed Android System Project For Mi6" width="100%">
+</p>
+
 # LDASP
 
 **Linux-distributed Android System Project** — **LDASP for Mi 6**：给小米 6 (sagit) 用的 Android 13 (LineageOS 20) 定制 ROM：
