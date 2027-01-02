@@ -1,0 +1,24 @@
+#!/bin/sh
+# LDASP APK bridge — launches an APK inside the Android runtime when it is
+# attached.  M1 (desktop/policy layer) ships this as a placeholder: the
+# launcher already lists and policy-checks APKs, and M2 will drop the actual
+# runtime entry point here (e.g. a Waydroid/container-backed helper).
+set -u
+
+APK="${1:-}"
+if [ -z "$APK" ]; then
+    echo "usage: ldasp-apk-run <file.apk>" >&2
+    exit 2
+fi
+if [ ! -f "$APK" ]; then
+    echo "LDASP-APK: file not found: $APK" >&2
+    exit 4
+fi
+
+if [ -x /usr/local/bin/ldasp-android-exec ] && [ -e /run/ldasp-android/ready ]; then
+    exec /usr/local/bin/ldasp-android-exec "$APK"
+fi
+
+echo "LDASP-APK: Android runtime is not attached yet (M2 placeholder)." >&2
+echo "APK: $APK" >&2
+exit 3

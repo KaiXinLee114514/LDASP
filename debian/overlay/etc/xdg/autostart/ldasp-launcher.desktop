@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LDASP Launcher
+Name[zh_CN]=LDASP 启动器
+Comment=LDASP 2.0 桌面启动器（DEB + APK）
+Exec=/usr/local/bin/ldasp-launcher
+Icon=system-run
+Terminal=false
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

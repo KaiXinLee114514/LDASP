@@ -11,9 +11,6 @@ RAW="$OUT/system-raw.img"
 SPARSE="$OUT/system.img"
 
 [ -x "$ROOT/sbin/init" ] || { echo "ERROR: rootfs not ready ($ROOT/sbin/init missing)"; exit 1; }
-[ -e "$ROOT/usr/bin/openbox" ] || echo "WARN: openbox missing"
-[ -e "$ROOT/usr/bin/firefox-esr" ] || echo "WARN: firefox-esr missing"
-[ -e "$ROOT/usr/sbin/NetworkManager" ] || echo "WARN: NetworkManager missing"
 
 echo "=== rootfs size ==="
 du -sh "$ROOT"
@@ -29,11 +26,20 @@ echo "=== fsck (read-only) ==="
 /sbin/e2fsck -fn "$RAW" | tail -4
 
 echo "=== sanity checks ==="
-for f in sbin/init usr/bin/ssh usr/bin/startx usr/bin/openbox usr/bin/xterm usr/bin/gcc usr/bin/python3 \
-         usr/bin/curl usr/bin/git usr/sbin/NetworkManager etc/systemd/system/ldasp-usbnet.service \
-         etc/systemd/system/multi-user.target.wants/ssh.service etc/X11/xorg.conf.d/20-ldasp-fbdev.conf; do
-  if [ -e "$ROOT/$f" ]; then echo "OK   $f"; else echo "MISS $f"; fi
+MISS=0
+for f in sbin/init usr/bin/ssh usr/bin/startx usr/bin/startxfce4 usr/bin/xfce4-session usr/bin/xfce4-panel \
+         usr/bin/xfwm4 usr/bin/firefox-esr usr/bin/gcc usr/bin/python3 usr/bin/curl usr/bin/git \
+         usr/sbin/NetworkManager usr/sbin/lightdm \
+         usr/local/bin/ldasp-launcher usr/local/bin/ldasp-policyd usr/local/bin/policyctl usr/local/bin/ldasp-apk-run \
+         etc/systemd/system/ldasp-usbnet.service etc/systemd/system/ldasp-policyd.service \
+         etc/systemd/system/multi-user.target.wants/ldasp-policyd.service \
+         etc/lightdm/lightdm.conf.d/50-ldasp.conf etc/X11/xorg.conf.d/20-ldasp-fbdev.conf \
+         usr/share/xsessions/ldasp-xfce.desktop usr/share/applications/ldasp-launcher.desktop \
+         etc/xdg/autostart/ldasp-launcher.desktop var/lib/ldasp/policy.db home/kai/apks; do
+  if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "OK   $f"; else echo "MISS $f"; MISS=$((MISS + 1)); fi
 done
+[ "$MISS" -eq 0 ] || { echo "ERROR: $MISS required rootfs file(s) missing"; exit 1; }
+echo "display-manager symlink: $(readlink "$ROOT/etc/systemd/system/display-manager.service" 2>/dev/null || echo MISSING)"
 echo "firmware symlink: $(readlink "$ROOT/usr/lib/firmware" 2>/dev/null || echo MISSING)"
 
 echo "=== sparse ==="

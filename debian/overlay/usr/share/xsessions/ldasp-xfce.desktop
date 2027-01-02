@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=LDASP XFCE
+Comment=LDASP 2.0 desktop — XFCE with LDASP Launcher
+Exec=startxfce4
+TryExec=startxfce4
+Type=XSession
+DesktopNames=XFCE

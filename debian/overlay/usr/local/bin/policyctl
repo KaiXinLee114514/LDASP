@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""policyctl — command line client for ldasp-policyd."""
+
+import json
+import os
+import socket
+import sys
+
+DEFAULT_SOCKET = "/run/ldasp/policy.sock"
+
+
+def socket_path():
+    return os.environ.get("LDASP_POLICY_SOCKET") or DEFAULT_SOCKET
+
+
+def request(obj, timeout=3.0):
+    path = socket_path()
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        s.connect(path)
+        s.sendall((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
+        data = b""
+        while not data.endswith(b"\n"):
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+        s.close()
+    except FileNotFoundError:
+        return {"ok": False, "error": f"policy service offline (no socket: {path})"}
+    except ConnectionRefusedError:
+        return {"ok": False, "error": "policy service offline (connection refused)"}
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    try:
+        return json.loads(data.decode("utf-8", "replace").strip() or "{}")
+    except Exception as exc:
+        return {"ok": False, "error": f"bad reply: {exc}"}
+
+
+def usage():
+    print(
+        """usage: policyctl <command> [args]
+
+  status                         show policy service state
+  check <app_id> <action>        evaluate policy (prints ALLOW/DENY; exit 0/1)
+  allow <app_id> [action] [note] add allow rule (action default '*')
+  deny  <app_id> [action] [note] add deny rule
+  forget <rule_id>               delete a rule
+  rules                          list rules
+  log [n]                        show recent decisions (default 20)
+  default <allow|deny>           set default decision for unmatched apps
+
+Examples:
+  policyctl check deb:firefox-esr.desktop launch
+  policyctl deny apk:com.example.bad apk.launch "测试拒绝"
+  policyctl allow apk:com.example.good apk.launch
+  policyctl log 10
+"""
+    )
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
+        usage()
+        return 0
+    cmd = argv[1].lower()
+    args = argv[2:]
+    if cmd == "status":
+        r = request({"cmd": "status"})
+        if not r.get("ok"):
+            print(r.get("error", "offline"), file=sys.stderr)
+            return 2
+        print(r.get("line", ""))
+        return 0
+    if cmd == "check":
+        if len(args) < 2:
+            print("usage: policyctl check <app_id> <action>", file=sys.stderr)
+            return 2
+        r = request({"cmd": "check", "app_id": args[0], "action": args[1], "source": "cli"})
+        if not r.get("ok"):
+            # Offline policy service: fail open for the simulator so apps still run.
+            print("ALLOW policy service offline", flush=True)
+            return 0
+        decision = "ALLOW" if r.get("decision") == "allow" else "DENY"
+        print(f"{decision} {r.get('reason', '')}".strip())
+        return 0 if decision == "ALLOW" else 1
+    if cmd in ("allow", "deny"):
+        if len(args) < 1:
+            print(f"usage: policyctl {cmd} <app_id> [action] [note]", file=sys.stderr)
+            return 2
+        app_id = args[0]
+        action = args[1] if len(args) > 1 else "*"
+        note = " ".join(args[2:]) if len(args) > 2 else ""
+        r = request({"cmd": "add_rule", "app_id": app_id, "action": action, "decision": cmd, "note": note})
+        if not r.get("ok"):
+            print(r.get("error", "failed"), file=sys.stderr)
+            return 2
+        print(r.get("line", "ok"))
+        return 0
+    if cmd == "forget":
+        if len(args) < 1:
+            print("usage: policyctl forget <rule_id>", file=sys.stderr)
+            return 2
+        r = request({"cmd": "del_rule", "id": args[0]})
+        if not r.get("ok"):
+            print(r.get("error", "failed"), file=sys.stderr)
+            return 2
+        print(r.get("line", "ok"))
+        return 0
+    if cmd == "rules":
+        r = request({"cmd": "rules"})
+        if not r.get("ok"):
+            print(r.get("error", "offline"), file=sys.stderr)
+            return 2
+        rows = r.get("rules", [])
+        if not rows:
+            print("(no rules; default applies to everything)")
+            return 0
+        print(f"{'ID':>4}  {'DECISION':<8} {'APP_ID':<36} {'ACTION':<12} NOTE")
+        for row in rows:
+            print(
+                f"{row['id']:>4}  {row['decision']:<8} {row['app_id']:<36} "
+                f"{row['action']:<12} {row.get('note', '')}"
+            )
+        return 0
+    if cmd == "log":
+        limit = args[0] if args else "20"
+        r = request({"cmd": "log", "limit": limit})
+        if not r.get("ok"):
+            print(r.get("error", "offline"), file=sys.stderr)
+            return 2
+        rows = r.get("events", [])
+        if not rows:
+            print("(no decisions recorded yet)")
+            return 0
+        for row in rows:
+            print(
+                f"#{row['id']} {row['ts']} {row['decision'].upper():<5} "
+                f"{row['action']} {row['app_id']} [{row.get('reason', '')}]"
+            )
+        return 0
+    if cmd == "default":
+        if len(args) < 1:
+            print("usage: policyctl default <allow|deny>", file=sys.stderr)
+            return 2
+        r = request({"cmd": "set_default", "decision": args[0]})
+        if not r.get("ok"):
+            print(r.get("error", "failed"), file=sys.stderr)
+            return 2
+        print(r.get("line", "ok"))
+        return 0
+    print(f"unknown command: {cmd}", file=sys.stderr)
+    usage()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

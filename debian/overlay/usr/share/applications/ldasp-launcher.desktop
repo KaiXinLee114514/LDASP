@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=LDASP Launcher
+Name[zh_CN]=LDASP 启动器
+Comment=Linux (DEB) 与 Android (APK) 应用统一入口
+Comment[en]=Unified launcher for Linux (DEB) and Android (APK) apps
+Exec=/usr/local/bin/ldasp-launcher
+Icon=system-run
+Terminal=false
+Categories=System;Utility;
+StartupNotify=true

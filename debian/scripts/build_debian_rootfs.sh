@@ -1,9 +1,12 @@
 #!/bin/bash
 # NOTE: paths default to the LDASP reference build layout; override with env vars.
-# LDASP Debian (Mi 6 / sagit) rootfs builder
-# debootstrap trixie arm64 -> systemd + NetworkManager + Xorg(fbdev) + openbox + tools
+# LDASP Debian (Mi 6 / sagit) rootfs builder — LDASP 2.0
+# debootstrap trixie arm64 -> systemd + NetworkManager + Xorg(fbdev) + LightDM + XFCE
+# + LDASP Launcher + ldasp-policyd policy service/database + tools
 set -euo pipefail
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OVERLAY="$HERE/../overlay"
 ROOT=${LDASP_DEBIAN_DIR:-/home/kai/ldasp-debian}/rootfs
 LOGDIR=${LDASP_DEBIAN_DIR:-/home/kai/ldasp-debian}/logs
 mkdir -p "$LOGDIR"
@@ -38,7 +41,7 @@ echo "=== [3] apt update ==="
 chroot "$ROOT" apt-get update
 
 echo "=== [4] install packages ==="
-PKGS="systemd systemd-sysv systemd-timesyncd udev dbus kmod util-linux mount procps psmisc bash coreutils grep sed gawk findutils tar gzip bzip2 xz-utils zstd less vim nano file ca-certificates curl wget git rsync unzip zip locales tzdata sudo openssh-server openssh-client e2fsprogs dosfstools exfatprogs fdisk parted iproute2 iputils-ping dnsutils net-tools ethtool pciutils usbutils htop screen network-manager wpasupplicant iw rfkill wireless-regdb dnsmasq-base nftables polkitd xserver-xorg xserver-xorg-core xserver-xorg-video-fbdev xserver-xorg-legacy xserver-xorg-input-libinput xserver-xorg-input-evdev xinit xterm openbox x11-apps x11-xserver-utils xauth xfonts-base fonts-dejavu-core firefox-esr python3 python3-venv gcc g++ make libc6-dev pkg-config console-setup kbd"
+PKGS="systemd systemd-sysv systemd-timesyncd udev dbus dbus-x11 kmod util-linux mount procps psmisc bash coreutils grep sed gawk findutils tar gzip bzip2 xz-utils zstd less vim nano file ca-certificates curl wget git rsync unzip zip locales tzdata sudo openssh-server openssh-client e2fsprogs dosfstools exfatprogs fdisk parted iproute2 iputils-ping dnsutils net-tools ethtool pciutils usbutils htop screen network-manager wpasupplicant iw rfkill wireless-regdb dnsmasq-base nftables polkitd xserver-xorg xserver-xorg-core xserver-xorg-video-fbdev xserver-xorg-legacy xserver-xorg-input-libinput xserver-xorg-input-evdev xinit x11-apps x11-xserver-utils xauth xfonts-base fonts-dejavu-core fonts-noto-cjk firefox-esr lightdm lightdm-gtk-greeter xfce4 xfce4-terminal thunar xfce4-appfinder xfce4-taskmanager elementary-xfce-icon-theme adwaita-icon-theme python3 python3-venv python3-gi gir1.2-gtk-3.0 gcc g++ make libc6-dev pkg-config console-setup kbd"
 chroot "$ROOT" apt-get install -y --no-install-recommends $PKGS
 chroot "$ROOT" apt-get clean
 
@@ -196,50 +199,43 @@ allowed_users=console
 needs_root_rights=auto
 EOF
 
-# ---- openbox menu + autostart + .xinitrc ----
-cat > "$ROOT/etc/xdg/openbox/menu.xml" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<openbox_menu xmlns="http://openbox.org/3.4/menu">
-<menu id="root-menu" label="Openbox 3">
-  <item label="Xterm">
-    <action name="Execute"><command>xterm</command></action>
-  </item>
-  <item label="Firefox ESR">
-    <action name="Execute"><command>firefox-esr</command></action>
-  </item>
-  <item label="Xeyes">
-    <action name="Execute"><command>xeyes</command></action>
-  </item>
-  <item label="Xclock">
-    <action name="Execute"><command>xclock</command></action>
-  </item>
-  <item label="Xcalc">
-    <action name="Execute"><command>xcalc</command></action>
-  </item>
-  <item label="Xterm (root)">
-    <action name="Execute"><command>sudo xterm</command></action>
-  </item>
-  <separator/>
-  <item label="Reconfigure">
-    <action name="Reconfigure"/>
-  </item>
-  <item label="Exit">
-    <action name="Exit"/>
-  </item>
-</menu>
-</openbox_menu>
-EOF
+# ---- LDASP 2.0 desktop: XFCE + LightDM autologin + LDASP Launcher/policy ----
+# overlay: /usr/local/bin/{ldasp-launcher,ldasp-policyd,policyctl,ldasp-apk-run},
+#          XFCE xfconf defaults, LightDM autologin, autostart + .desktop entries
+cp -R "$OVERLAY/." "$ROOT/"
+# overlay files are created by the builder user; keep system paths root-owned / 755 (don't let cp -a
+# overwrite /etc or /usr metadata), only /home/kai belongs to kai.
+chown root:root "$ROOT/etc" "$ROOT/usr" "$ROOT/usr/local" "$ROOT/usr/local/bin" "$ROOT/usr/share" \
+                 "$ROOT/usr/share/applications" "$ROOT/usr/share/xsessions" \
+                 "$ROOT/etc/xdg" "$ROOT/etc/xdg/autostart" "$ROOT/etc/systemd" "$ROOT/etc/systemd/system" \
+                 "$ROOT/etc/lightdm" "$ROOT/etc/lightdm/lightdm.conf.d" "$ROOT/home" 2>/dev/null || true
+chmod 755 "$ROOT/etc" "$ROOT/usr" "$ROOT/usr/local" "$ROOT/usr/local/bin" "$ROOT/usr/share" \
+          "$ROOT/usr/share/applications" "$ROOT/usr/share/xsessions" \
+          "$ROOT/etc/xdg" "$ROOT/etc/xdg/autostart" "$ROOT/etc/systemd" "$ROOT/etc/systemd/system" \
+          "$ROOT/etc/lightdm" "$ROOT/etc/lightdm/lightdm.conf.d" "$ROOT/home" 2>/dev/null || true
+chown -R root:root "$ROOT/usr/local/bin" "$ROOT/usr/share/applications" "$ROOT/usr/share/xsessions" \
+                   "$ROOT/etc/xdg/autostart" "$ROOT/etc/systemd/system" "$ROOT/etc/lightdm"
+chmod 755 "$ROOT/usr/local/bin/"* 2>/dev/null || true
+chmod 644 "$ROOT/usr/share/applications/"*.desktop "$ROOT/etc/xdg/autostart/"*.desktop \
+          "$ROOT/usr/share/xsessions/"*.desktop "$ROOT/etc/lightdm/lightdm.conf.d/"*.conf \
+          "$ROOT/etc/systemd/system/ldasp-policyd.service" 2>/dev/null || true
+chown -R kai:kai "$ROOT/home/kai"
+chmod 755 "$ROOT/home/kai"
+find "$ROOT/home/kai/.config" -type f -exec chmod 644 {} + 2>/dev/null || true
 
-cat > "$ROOT/etc/xdg/openbox/autostart" <<'EOF'
-xsetroot -solid "#1d1f21" 2>/dev/null || true
-xterm -fa "DejaVu Sans Mono" -fs 11 &
-EOF
-
+# .xinitrc fallback (console startx) -> XFCE
 cat > "$ROOT/home/kai/.xinitrc" <<'EOF'
 #!/bin/sh
-exec openbox-session
+exec startxfce4
 EOF
-chroot "$ROOT" chown kai:kai /home/kai/.xinitrc
+chmod 755 "$ROOT/home/kai/.xinitrc"
+chown kai:kai "$ROOT/home/kai/.xinitrc"
+
+# APK drop folders + policy database seed
+mkdir -p "$ROOT/home/kai/apks" "$ROOT/var/lib/ldasp"
+chmod 755 "$ROOT/home/kai/apks" "$ROOT/var/lib/ldasp"
+chown kai:kai "$ROOT/home/kai/apks"
+chroot "$ROOT" /usr/local/bin/ldasp-policyd --init-only --db /var/lib/ldasp/policy.db
 
 cat > "$ROOT/home/kai/.bashrc" <<'EOF'
 # ~/.bashrc for LDASP Debian
@@ -247,16 +243,19 @@ export PS1='\[\e[1;32m\]kai@ldasp\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ '
 alias ll='ls -l'
 alias startx='startx -- -nolisten tcp'
 alias x='startx'
+alias launcher='ldasp-launcher'
+alias apps='policyctl rules; echo; policyctl log 10'
 EOF
-chroot "$ROOT" chown kai:kai /home/kai/.bashrc
+chown kai:kai "$ROOT/home/kai/.bashrc"
 
 # ---- ldasp issue / motd ----
 cat > "$ROOT/etc/issue" <<'EOF'
-LDASP Debian (Mi 6 / sagit)  \n \l
+LDASP 2.0 (Mi 6 / sagit)  \n \l
 
-tty1 console: autologin kai | USB serial: ttyGS0
-USB net: usb0 192.168.42.1 (SSH kai@192.168.42.1) | root: sudo -i
-Start X11 (openbox + xterm): startx
+tty1 console: autologin kai | USB serial: ttyGS0 | root: sudo -i
+USB net: usb0 192.168.42.1 (SSH kai@192.168.42.1)
+Desktop: LightDM autologin kai -> XFCE + LDASP Launcher (APK + DEB)
+Fallback X11: startx | Policy: policyctl status / rules / log
 EOF
 
 # ---- firmware paths ----
@@ -271,7 +270,7 @@ mkdir -p "$ROOT/vendor" "$ROOT/persist" "$ROOT/data" "$ROOT/mnt" "$ROOT/srv"
 chmod 755 "$ROOT/vendor" "$ROOT/persist" "$ROOT/data" "$ROOT/mnt" "$ROOT/srv"
 
 # ---- systemd enable ----
-chroot "$ROOT" systemctl enable ssh.service NetworkManager.service ldasp-usbnet.service systemd-timesyncd.service getty@tty1.service serial-getty@ttyGS0.service
+chroot "$ROOT" systemctl enable ssh.service NetworkManager.service ldasp-usbnet.service systemd-timesyncd.service ldasp-policyd.service lightdm.service getty@tty1.service serial-getty@ttyGS0.service
 
 echo "=== [6] cleanup ==="
 rm -rf "$ROOT"/debootstrap "$ROOT"/usr/bin/qemu-aarch64-static

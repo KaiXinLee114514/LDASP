@@ -21,18 +21,31 @@
 - **Magisk**: 内置 Magisk v31.1 root（boot.img 已打补丁，附 Magisk App）
 - **无 GApps**（如需可自行刷入 MindTheGapps for Android 13 arm64）
 
-## Debian 底层（Mi 6）— 2027-01 主线
+## Debian 底层（Mi 6）— 2027-01 主线：LDASP 2.0
 
-同一个内核 + 同一台 Mi 6，也能直接跑**真正的 Debian**（systemd 启动，X11 + openbox + xterm + Firefox ESR，不装 KDE/GNOME）：
+同一个内核 + 同一台 Mi 6，也能直接跑**真正的 Debian**（systemd 启动）。**LDASP 2.0** 的目标是把 Debian 桌面做成
+真正的 Linux 宿主桌面：**LightDM 自动登录 → XFCE + LDASP Launcher**，DEB 应用与 Android APK 共存
+（APK 运行时在 M2 接入，M1 已做 Launcher 入口与策略服务）。不装 KDE/GNOME：
 
+- **桌面**：LightDM 自动登录 `kai` → XFCE（顶栏面板 + 文件管理器 + 终端 + Firefox ESR，中文字体 Noto Sans CJK），
+  `ldasp-launcher` 自动启动，列出系统 DEB 应用与 `~/apks` 等目录里的 APK；旧版 openbox/xterm 已移除
+- **模拟权限服务**：`ldasp-policyd` + SQLite `policy.db` + `policyctl`（systemd 服务；默认放行，预置示例规则，
+  记录审计日志；只做应用启动检查/模拟，不冒充内核 MAC）；SELinux 关闭（cmdline `selinux=0`），
+  Debian 侧即普通 Linux 权限模型 + 本服务（用户明确：能跑优先，不在乎安全）
+- **APK 入口**：Launcher 点击 APK → 策略检查 → `ldasp-apk-run`（M2 占位，等 Android 运行时接入后接管；
+  方案分析见 [`docs/ANDROID-RUNTIME.md`](docs/ANDROID-RUNTIME.md)）
 - 新内核：原 LineageOS 20 `msm8998` 4.4 内核 + Debian 配置（`DEVTMPFS`、`FHANDLE`、`SYSVIPC`、cgroups、`VT`/`FRAMEBUFFER_CONSOLE`、`BINFMT_MISC`、USB configfs ACM+RNDIS 等），见 `patches/kernel-debian-support.patch`
 - 1 MB busybox initramfs：拉起 USB gadget（`ttyGS0` 串口控制台 + RNDIS `usb0` 网卡），挂 `system`/`cust`/`persist`，`switch_root` 给 systemd
 - Debian trixie arm64 rootfs 装在 5 GiB `system` 分区（ext4），`/vendor` 复用 `cust` 分区（WiFi 固件等）
-- 开箱即用：`kai`/`ldasp` 自动登录 tty1 和 USB 串口；`x`/`startx` 进 openbox；`192.168.42.1` 起 dnsmasq+NAT，主机 USB 网卡直接 `ssh kai@192.168.42.1`
+- 开箱即用：LightDM 自动登录进入 XFCE + Launcher；tty1 / USB 串口也自动登录 `kai` 兜底（`startx` 可手动起 XFCE）；
+  `192.168.42.1` 起 dnsmasq+NAT，主机 USB 网卡直接 `ssh kai@192.168.42.1`
 
-设计、构建、刷机与回滚步骤见 **[docs/DEBIAN.md](docs/DEBIAN.md)**；脚本在 `debian/`。
-镜像已构建完成（2027-01-02）：`boot-debian.img`、`system-debian.img`、`vendor.img`，位于
-`release/ldasp-debian-20270102-sagit/` 及 GitHub Releases；刷机与校验见 docs/DEBIAN.md。
+设计、构建、刷机、策略服务与回滚步骤见 **[docs/DEBIAN.md](docs/DEBIAN.md)**；APK/Android 运行时路线见
+**[docs/ANDROID-RUNTIME.md](docs/ANDROID-RUNTIME.md)**；脚本在 `debian/`。
+旧版（openbox）镜像（2027-01-02 08:31）仍可在 `release/ldasp-debian-20270102-sagit/`（Release `debian-20270102`）找到；
+**LDASP 2.0 M1 的 XFCE 版镜像已完成重建**（2027-01-02 14:21，`boot-debian.img` 未变，新 `system-debian.img` 1.78 GB /
+sha256 `711f8ac4…`，rootfs 540 包 / 1.8 GiB；产物在 `release/ldasp-debian-2.0-m1-20270102-sagit/`，Release 标签 `debian-2.0-m1-20270102`，
+校验和见 docs/DEBIAN.md）。
 
 
 ## 目录
@@ -45,7 +58,8 @@ patches/                 对设备树 / 内核的修改（rw /system、kernel-de
 debian/                  Debian 底层构建脚本（内核/initramfs/boot/rootfs/system 镜像）
 docs/BUILD.md            从零构建步骤（约 2–4 小时，~120GB 磁盘）
 docs/DEVICE.md           刷机 / 分区 / 回滚说明
-docs/DEBIAN.md           Debian 底层：内核配置、initramfs、rootfs、X11、USB 网络与刷机
+docs/DEBIAN.md           Debian 底层（LDASP 2.0）：内核配置、initramfs、rootfs、XFCE + Launcher、策略服务与刷机
+docs/ANDROID-RUNTIME.md  APK / Android 运行时路线（M2 预研：容器、4.4 内核限制、图形转发）
 ```
 
 ## 快速开始（刷机）
@@ -109,8 +123,11 @@ sha256sum -c checksums/SHA256SUMS
 - [x] 首次构建完成 — 2027-01-02 01:26（Debian 13 x86_64 主机，`m -j8` 03:46:10，121,516 个构建动作，`lk_sagit-userdebug`）
 - [ ] 真机验证（待刷入 Mi 6；验证项：开机、LkTerminal、`/system` rw 重启保持、Magisk root、`lklinux` chroot、相机/通话/传感器）
 - [x] 镜像产出 — `release/` 目录（GitHub Release 见仓库 Releases 页）
-- [x] Debian 底层镜像构建完成 — 2027-01-02 08:31（`boot-debian.img`、`system-debian.img` 1.5G、`vendor.img`；rootfs 485 包 / 1.5G；内核 31s 重编通过）
-- [ ] Debian 底层真机验证（待 Mi 6：内核启动、initramfs、systemd、X11/openbox、USB RNDIS 网络与 SSH）
+- [x] Debian 底层镜像构建完成（openbox 版）— 2027-01-02 08:31（`boot-debian.img`、`system-debian.img` 1.5G、`vendor.img`；rootfs 485 包 / 1.5G；内核 31s 重编通过）
+- [x] LDASP 2.0 M1：systemd + LightDM + XFCE + LDASP Launcher + `ldasp-policyd`/`policy.db`/`policyctl` + APK 入口占位 — 2027-01-02 14:21 镜像重建完成（rootfs 540 包 / 1.8 GiB；主机 Xvfb 冒烟 + chroot 检查通过；产物在 `release/ldasp-debian-2.0-m1-20270102-sagit/`，Release 标签 `debian-2.0-m1-20270102`）
+- [ ] LDASP 2.0 M1 真机验证（待 Mi 6：LightDM/XFCE、Launcher、策略服务、USB RNDIS 网络与 SSH）
+- [ ] LDASP 2.0 M2：Android 运行时 / APK 容器接入（先看 `docs/ANDROID-RUNTIME.md` 的 4.4 内核 spike 结果）
+- [ ] Debian 底层真机验证（待 Mi 6：内核启动、initramfs、systemd、X11/XFCE、USB RNDIS 网络与 SSH）
 
 ### 本次构建产物（2027-01-02，LineageOS 20 / Android 13，userdebug）
 

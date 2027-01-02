@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""LDASP policy service (ldasp-policyd).
+
+The "security policy service + database" layer of LDASP 2.0.  In the current
+stage it is a *simulated* policy facade: every launcher action is checked
+against explicit rules stored in SQLite (policy.db), defaulting to allow so
+apps keep working.  Decisions are recorded as an audit trail.
+
+Protocol: one JSON object per line over a Unix socket
+(default /run/ldasp/policy.sock, mode 0666 so the desktop user can query it).
+
+Commands:
+  {"cmd":"check","app_id":"deb:firefox-esr.desktop","action":"launch","source":"launcher"}
+  {"cmd":"status"}
+  {"cmd":"rules"}
+  {"cmd":"log","limit":20}
+  {"cmd":"add_rule","app_id":"apk:foo","action":"apk.launch","decision":"deny","note":"..."}
+  {"cmd":"del_rule","id":3}
+  {"cmd":"set_default","decision":"allow"}
+"""
+
+import argparse
+import json
+import os
+import signal
+import socket
+import socketserver
+import sqlite3
+import sys
+import threading
+import time
+
+DEFAULT_SOCKET = "/run/ldasp/policy.sock"
+DEFAULT_DB = "/var/lib/ldasp/policy.db"
+SEED_RULES = [
+    ("deb:firefox-esr.desktop", "launch", "allow", "seed: Firefox ESR 默认允许"),
+    ("deb:xfce4-terminal.desktop", "launch", "allow", "seed: XFCE 终端默认允许"),
+    ("apk:com.example.demo", "apk.launch", "deny", "seed: 示例拒绝规则，可用 policyctl forget 删除"),
+]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    app_id TEXT NOT NULL,
+    action TEXT NOT NULL DEFAULT '*',
+    decision TEXT NOT NULL CHECK (decision IN ('allow', 'deny')),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    app_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'launcher'
+);
+CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
+"""
+
+
+def now_iso():
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime())
+
+
+def env_paths():
+    sock = os.environ.get("LDASP_POLICY_SOCKET") or DEFAULT_SOCKET
+    db = os.environ.get("LDASP_POLICY_DB") or DEFAULT_DB
+    return sock, db
+
+
+class PolicyDB:
+    def __init__(self, path, seed=True):
+        self.path = path
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        self.lock = threading.Lock()
+        self.conn = sqlite3.connect(path, check_same_thread=False, timeout=5)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA synchronous=NORMAL")
+        self._init(seed)
+
+    def _init(self, seed):
+        with self.lock:
+            self.conn.executescript(SCHEMA)
+            self.conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES('schema', '1')")
+            self.conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES('default', 'allow')")
+            if seed:
+                count = self.conn.execute("SELECT COUNT(*) FROM rules").fetchone()[0]
+                if count == 0:
+                    ts = now_iso()
+                    for app_id, action, decision, note in SEED_RULES:
+                        self.conn.execute(
+                            "INSERT INTO rules(app_id, action, decision, note, created_at) VALUES(?,?,?,?,?)",
+                            (app_id, action, decision, note, ts),
+                        )
+            self.conn.commit()
+
+    # ---- helpers ----
+    def _get(self, key, default=None):
+        row = self.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def _set(self, key, value):
+        self.conn.execute(
+            "INSERT INTO meta(key, value) VALUES(?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value),
+        )
+
+    # ---- operations ----
+    def check(self, app_id, action, source="launcher"):
+        app_id = (app_id or "unknown").strip()
+        action = (action or "launch").strip()
+        with self.lock:
+            row = self.conn.execute(
+                "SELECT id, decision, note, action FROM rules "
+                "WHERE app_id=? AND (action=? OR action='*') "
+                "ORDER BY (action=?) DESC, id DESC LIMIT 1",
+                (app_id, action, action),
+            ).fetchone()
+            if row:
+                decision = row["decision"]
+                reason = f"rule#{row['id']}"
+                if row["note"]:
+                    reason += " " + row["note"]
+            else:
+                decision = self._get("default", "allow") or "allow"
+                reason = "default"
+            ts = now_iso()
+            cur = self.conn.execute(
+                "INSERT INTO events(ts, app_id, action, decision, reason, source) "
+                "VALUES(?,?,?,?,?,?)",
+                (ts, app_id, action, decision, reason, source),
+            )
+            self.conn.commit()
+            event_id = cur.lastrowid
+        return {
+            "ok": True,
+            "decision": "allow" if decision == "allow" else "deny",
+            "reason": reason,
+            "event_id": event_id,
+        }
+
+    def status(self):
+        with self.lock:
+            rules = self.conn.execute("SELECT COUNT(*) FROM rules").fetchone()[0]
+            events = self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            default = self._get("default", "allow")
+        return {
+            "ok": True,
+            "service": "ldasp-policyd",
+            "pid": os.getpid(),
+            "db": self.path,
+            "default": default,
+            "rules": rules,
+            "events": events,
+            "line": f"default={default} rules={rules} events={events} pid={os.getpid()}",
+        }
+
+    def rules(self):
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT id, app_id, action, decision, note, created_at FROM rules ORDER BY id"
+            ).fetchall()
+        return {"ok": True, "rules": [dict(r) for r in rows]}
+
+    def log(self, limit=20):
+        try:
+            limit = max(1, min(200, int(limit)))
+        except Exception:
+            limit = 20
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT id, ts, app_id, action, decision, reason, source "
+                "FROM events ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return {"ok": True, "events": [dict(r) for r in rows]}
+
+    def add_rule(self, app_id, action, decision, note=""):
+        app_id = (app_id or "").strip()
+        action = (action or "*").strip() or "*"
+        decision = (decision or "").strip().lower()
+        if not app_id:
+            return {"ok": False, "error": "app_id is required"}
+        if decision not in ("allow", "deny"):
+            return {"ok": False, "error": "decision must be allow or deny"}
+        with self.lock:
+            cur = self.conn.execute(
+                "INSERT INTO rules(app_id, action, decision, note, created_at) VALUES(?,?,?,?,?)",
+                (app_id, action, decision, note or "", now_iso()),
+            )
+            self.conn.commit()
+            rid = cur.lastrowid
+        return {"ok": True, "id": rid, "line": f"rule#{rid} {decision} {app_id} action={action}"}
+
+    def del_rule(self, rule_id):
+        try:
+            rule_id = int(rule_id)
+        except Exception:
+            return {"ok": False, "error": "rule id must be an integer"}
+        with self.lock:
+            cur = self.conn.execute("DELETE FROM rules WHERE id=?", (rule_id,))
+            self.conn.commit()
+        if cur.rowcount == 0:
+            return {"ok": False, "error": f"rule #{rule_id} not found"}
+        return {"ok": True, "line": f"rule#{rule_id} removed"}
+
+    def set_default(self, decision):
+        decision = (decision or "").strip().lower()
+        if decision not in ("allow", "deny"):
+            return {"ok": False, "error": "decision must be allow or deny"}
+        with self.lock:
+            self._set("default", decision)
+            self.conn.commit()
+        return {"ok": True, "line": f"default={decision}"}
+
+
+class PolicyService:
+    def __init__(self, db):
+        self.db = db
+        self.started = time.time()
+
+    def handle(self, req):
+        if not isinstance(req, dict):
+            return {"ok": False, "error": "bad request"}
+        cmd = (req.get("cmd") or "").strip().lower()
+        try:
+            if cmd == "check":
+                return self.db.check(req.get("app_id"), req.get("action"), req.get("source") or "launcher")
+            if cmd == "status":
+                out = self.db.status()
+                out["uptime"] = int(time.time() - self.started)
+                return out
+            if cmd == "rules":
+                return self.db.rules()
+            if cmd == "log":
+                return self.db.log(req.get("limit", 20))
+            if cmd == "add_rule":
+                return self.db.add_rule(
+                    req.get("app_id"), req.get("action") or "*", req.get("decision"), req.get("note") or ""
+                )
+            if cmd == "del_rule":
+                return self.db.del_rule(req.get("id"))
+            if cmd == "set_default":
+                return self.db.set_default(req.get("decision"))
+            return {"ok": False, "error": f"unknown command: {cmd}"}
+        except Exception as exc:  # keep the daemon alive on any request error
+            return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        service = self.server.service
+        for _ in range(4):  # allow a few commands per connection
+            raw = self.rfile.readline(65536)
+            if not raw:
+                return
+            try:
+                req = json.loads(raw.decode("utf-8", "replace"))
+            except Exception:
+                resp = {"ok": False, "error": "invalid JSON"}
+            else:
+                resp = service.handle(req)
+            try:
+                self.wfile.write((json.dumps(resp, ensure_ascii=False) + "\n").encode("utf-8"))
+                self.wfile.flush()
+            except BrokenPipeError:
+                return
+
+
+class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, path, service):
+        self.service = service
+        super().__init__(path, Handler)
+
+
+def serve(sock_path, db_path):
+    parent = os.path.dirname(sock_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+        try:
+            os.chmod(parent, 0o755)
+        except OSError:
+            pass
+    if os.path.exists(sock_path):
+        try:
+            os.unlink(sock_path)
+        except OSError:
+            pass
+    db = PolicyDB(db_path)
+    server = Server(sock_path, PolicyService(db))
+    try:
+        os.chmod(sock_path, 0o666)
+    except OSError:
+        pass
+    print(f"ldasp-policyd: listening on {sock_path}, db={db_path}", flush=True)
+
+    stop = {"flag": False}
+
+    def _stop(_signum, _frame):
+        stop["flag"] = True
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    try:
+        server.serve_forever(poll_interval=0.2)
+    finally:
+        server.server_close()
+        try:
+            os.unlink(sock_path)
+        except OSError:
+            pass
+        db.conn.close()
+        print("ldasp-policyd: stopped", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="LDASP policy service")
+    parser.add_argument("--init-only", action="store_true", help="only initialize policy.db and exit")
+    parser.add_argument("--socket", default=None, help="override socket path")
+    parser.add_argument("--db", default=None, help="override policy.db path")
+    parser.add_argument("--no-seed", action="store_true", help="do not seed demo rules")
+    args = parser.parse_args()
+    sock_path, db_path = env_paths()
+    if args.socket:
+        sock_path = args.socket
+    if args.db:
+        db_path = args.db
+    if args.init_only:
+        db = PolicyDB(db_path, seed=not args.no_seed)
+        st = db.status()
+        print(f"ldasp-policyd: initialized {db_path} (rules={st['rules']}, default={st['default']})")
+        db.conn.close()
+        return 0
+    serve(sock_path, db_path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
