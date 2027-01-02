@@ -17,15 +17,31 @@
 - **Magisk**: 内置 Magisk v31.1 root（boot.img 已打补丁，附 Magisk App）
 - **无 GApps**（如需可自行刷入 MindTheGapps for Android 13 arm64）
 
+## Debian 底层（Mi 6）— 2027-01 主线
+
+同一个内核 + 同一台 Mi 6，也能直接跑**真正的 Debian**（systemd 启动，X11 + openbox + xterm + Firefox ESR，不装 KDE/GNOME）：
+
+- 新内核：原 LineageOS 20 `msm8998` 4.4 内核 + Debian 配置（`DEVTMPFS`、`FHANDLE`、`SYSVIPC`、cgroups、`VT`/`FRAMEBUFFER_CONSOLE`、`BINFMT_MISC`、USB configfs ACM+RNDIS 等），见 `patches/kernel-debian-support.patch`
+- 1 MB busybox initramfs：拉起 USB gadget（`ttyGS0` 串口控制台 + RNDIS `usb0` 网卡），挂 `system`/`cust`/`persist`，`switch_root` 给 systemd
+- Debian trixie arm64 rootfs 装在 5 GiB `system` 分区（ext4），`/vendor` 复用 `cust` 分区（WiFi 固件等）
+- 开箱即用：`kai`/`ldasp` 自动登录 tty1 和 USB 串口；`x`/`startx` 进 openbox；`192.168.42.1` 起 dnsmasq+NAT，主机 USB 网卡直接 `ssh kai@192.168.42.1`
+
+设计、构建、刷机与回滚步骤见 **[docs/DEBIAN.md](docs/DEBIAN.md)**；脚本在 `debian/`。
+镜像已构建完成（2027-01-02）：`boot-debian.img`、`system-debian.img`、`vendor.img`，位于
+`release/ldasp-debian-20270102-sagit/` 及 GitHub Releases；刷机与校验见 docs/DEBIAN.md。
+
+
 ## 目录
 
 ```
 vendor/lkandroid/        放进 AOSP 源码树的 vendor 目录（产品定义 + LkTerminal + 脚本）
 manifest/lk_sagit.xml    repo local manifest（sagit 设备树/内核/vendor）
 scripts/                 构建与打补丁脚本
-patches/                 对设备树 / 内核的修改（rw /system 等）
+patches/                 对设备树 / 内核的修改（rw /system、kernel-debian-support 等）
+debian/                  Debian 底层构建脚本（内核/initramfs/boot/rootfs/system 镜像）
 docs/BUILD.md            从零构建步骤（约 2–4 小时，~120GB 磁盘）
 docs/DEVICE.md           刷机 / 分区 / 回滚说明
+docs/DEBIAN.md           Debian 底层：内核配置、initramfs、rootfs、X11、USB 网络与刷机
 ```
 
 ## 快速开始（刷机）
@@ -36,7 +52,7 @@ docs/DEVICE.md           刷机 / 分区 / 回滚说明
 2. 手机进 fastboot：`adb reboot bootloader`（或关机按住 音量下+电源）。
 3. 刷 recovery：`fastboot flash recovery recovery.img`，然后进 recovery（`fastboot reboot recovery`；若进不去就关机按 音量上+电源）。
 4. 在 recovery 里 **Wipe → Format data**（从 MIUI/其它 ROM 过来必须；会清空数据），再 `adb sideload ldasp-20.0-20270102-sagit.zip`（recovery 里选 Apply update → Apply from ADB）。
-   - 也可以不用 recovery：解包构建产物里的 `system.img` / `vendor.img`（它们是 sparse 镜像）直接 `fastboot flash system system.img && fastboot flash vendor vendor.img`，再刷 boot；但从 MIUI 过来仍需先 `fastboot -w` 清 userdata。
+   - 也可以不用 recovery：解包构建产物里的 `system.img` / `vendor.img`（它们是 sparse 镜像）直接 `fastboot flash system system.img && fastboot flash cust vendor.img`（sagit 的 vendor 分区 GPT 名叫 `cust`），再刷 boot；但从 MIUI 过来仍需先 `fastboot -w` 清 userdata。
 5. **zip 里的 boot.img 是原版（未 root）**；sideload 完成后重进 fastboot 刷 Magisk 补丁 boot：
    `fastboot flash boot magisk-boot.img`，然后 `fastboot reboot`。
 6. 首次开机 5–10 分钟；进系统后应用列表找到 **LkTerminal**，打开 → 点 **ROOT** → 显示 `#` 即 root 成功。
@@ -89,6 +105,8 @@ sha256sum -c checksums/SHA256SUMS
 - [x] 首次构建完成 — 2027-01-02 01:26（Debian 13 x86_64 主机，`m -j8` 03:46:10，121,516 个构建动作，`lk_sagit-userdebug`）
 - [ ] 真机验证（待刷入 Mi 6；验证项：开机、LkTerminal、`/system` rw 重启保持、Magisk root、`lklinux` chroot、相机/通话/传感器）
 - [x] 镜像产出 — `release/` 目录（GitHub Release 见仓库 Releases 页）
+- [x] Debian 底层镜像构建完成 — 2027-01-02 08:31（`boot-debian.img`、`system-debian.img` 1.5G、`vendor.img`；rootfs 485 包 / 1.5G；内核 31s 重编通过）
+- [ ] Debian 底层真机验证（待 Mi 6：内核启动、initramfs、systemd、X11/openbox、USB RNDIS 网络与 SSH）
 
 ### 本次构建产物（2027-01-02，LineageOS 20 / Android 13，userdebug）
 

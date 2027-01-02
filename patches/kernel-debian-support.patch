@@ -1,0 +1,112 @@
+diff --git a/kernel/xiaomi/msm8998/arch/arm64/configs/sagit_defconfig b/kernel/xiaomi/msm8998/arch/arm64/configs/sagit_defconfig
+index 02e6897e..b826c08c 100644
+--- a/kernel/xiaomi/msm8998/arch/arm64/configs/sagit_defconfig
++++ b/kernel/xiaomi/msm8998/arch/arm64/configs/sagit_defconfig
+@@ -28,7 +28,6 @@ CONFIG_SCHED_HMP=y
+ CONFIG_SCHED_HMP_CSTATE_AWARE=y
+ CONFIG_SCHED_CORE_CTL=y
+ CONFIG_NAMESPACES=y
+-# CONFIG_PID_NS is not set
+ CONFIG_SCHED_TUNE=y
+ CONFIG_BLK_DEV_INITRD=y
+ # CONFIG_RD_XZ is not set
+@@ -377,7 +376,6 @@ CONFIG_INPUT_FINGERPRINT=y
+ CONFIG_FINGERPRINT_GOODIX_TA=y
+ CONFIG_FINGERPRINT_FPC1268_TEE=y
+ # CONFIG_SERIO is not set
+-# CONFIG_VT is not set
+ # CONFIG_LEGACY_PTYS is not set
+ # CONFIG_DEVMEM is not set
+ # CONFIG_DEVKMEM is not set
+@@ -538,7 +536,7 @@ CONFIG_USB_CONFIGFS_UEVENT=y
+ CONFIG_USB_CONFIGFS_F_MIDI=y
+ CONFIG_USB_CONFIGFS_F_HID=y
+ CONFIG_USB_CONFIGFS_F_DIAG=y
+-CONFIG_USB_CONFIGFS_F_GSI=y
++# CONFIG_USB_CONFIGFS_F_GSI is not set
+ CONFIG_USB_CONFIGFS_F_CDEV=y
+ CONFIG_USB_CONFIGFS_F_QDSS=y
+ CONFIG_USB_CONFIGFS_F_CCID=y
+@@ -710,3 +708,33 @@ CONFIG_CRYPTO_AES_ARM64_CE_BLK=y
+ CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y
+ CONFIG_CRYPTO_CRC32_ARM64=y
+ CONFIG_QMI_ENCDEC=y
++#
++# LDASP Debian bring-up additions (systemd / fbcon / USB serial+net gadget)
++#
++CONFIG_DEVTMPFS=y
++CONFIG_DEVTMPFS_MOUNT=y
++CONFIG_FHANDLE=y
++CONFIG_SYSVIPC=y
++CONFIG_POSIX_MQUEUE=y
++CONFIG_AUTOFS4_FS=y
++CONFIG_CGROUP_DEVICE=y
++CONFIG_CGROUP_PIDS=y
++CONFIG_DEVPTS_MULTIPLE_INSTANCES=y
++CONFIG_PID_NS=y
++CONFIG_IPC_NS=y
++CONFIG_USER_NS=y
++CONFIG_VT=y
++CONFIG_VT_CONSOLE=y
++CONFIG_HW_CONSOLE=y
++CONFIG_VT_HW_CONSOLE_BINDING=y
++CONFIG_DUMMY_CONSOLE=y
++CONFIG_FRAMEBUFFER_CONSOLE=y
++CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
++CONFIG_FONT_8x16=y
++CONFIG_BINFMT_MISC=y
++CONFIG_EXT4_FS_POSIX_ACL=y
++CONFIG_SECURITY_SELINUX_BOOTPARAM=y
++CONFIG_USB_CONFIGFS_ACM=y
++CONFIG_USB_CONFIGFS_RNDIS=y
++# CONFIG_USB_F_GSI is not set
++# CONFIG_ANDROID_PARANOID_NETWORK is not set
+diff --git a/kernel/xiaomi/msm8998/drivers/usb/gadget/function/rndis.c b/kernel/xiaomi/msm8998/drivers/usb/gadget/function/rndis.c
+index 30460666..e360cfac 100644
+--- a/kernel/xiaomi/msm8998/drivers/usb/gadget/function/rndis.c
++++ b/kernel/xiaomi/msm8998/drivers/usb/gadget/function/rndis.c
+@@ -43,14 +43,16 @@
+ #include "rndis.h"
+ 
+ int rndis_ul_max_pkt_per_xfer_rcvd;
++int rndis_ul_max_xfer_size_rcvd;
++
++#ifdef KBUILD_MODNAME
+ module_param(rndis_ul_max_pkt_per_xfer_rcvd, int, S_IRUGO);
+ MODULE_PARM_DESC(rndis_ul_max_pkt_per_xfer_rcvd,
+ 		"Max num of REMOTE_NDIS_PACKET_MSGs received in a single transfer");
+-
+-int rndis_ul_max_xfer_size_rcvd;
+ module_param(rndis_ul_max_xfer_size_rcvd, int, S_IRUGO);
+ MODULE_PARM_DESC(rndis_ul_max_xfer_size_rcvd,
+ 		"Max size of bus transfer received");
++#endif
+ 
+ 
+ /* The driver for your USB chip needs to support ep0 OUT to work with
+diff --git a/kernel/xiaomi/msm8998/drivers/video/console/dummycon.c b/kernel/xiaomi/msm8998/drivers/video/console/dummycon.c
+index 04e75d5e..cbdc020f 100644
+--- a/kernel/xiaomi/msm8998/drivers/video/console/dummycon.c
++++ b/kernel/xiaomi/msm8998/drivers/video/console/dummycon.c
+@@ -91,7 +91,7 @@ static int dummycon_font_copy(struct vc_data *vc, int a)
+     return 0;
+ }
+ 
+-static void con_bmove(struct vc_data *vc, int a, int b, int c, int d, int e, intf)
++static void con_bmove(struct vc_data *vc, int a, int b, int c, int d, int e, int f)
+ {
+ }
+ 
+@@ -115,9 +115,9 @@ const struct consw dummy_con = {
+     .owner =		THIS_MODULE,
+     .con_startup =	dummycon_startup,
+     .con_init =		dummycon_init,
+-    .con_bmove =	DUMMY,
+-    .con_set_palette =	DUMMY,
+-    .con_scrolldelta =	DUMMY,
++    .con_bmove =	con_bmove,
++    .con_set_palette =	con_set_palette,
++    .con_scrolldelta =	con_scrolldelta,
+     .con_deinit =	dummycon_deinit,
+     .con_clear =	dummycon_clear,
+     .con_putc =		dummycon_putc,

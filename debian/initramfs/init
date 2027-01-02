@@ -1,0 +1,165 @@
+#!/bin/busybox sh
+# LDASP Debian initramfs init (Mi 6 / sagit)
+# Mounts root (system), vendor (cust), persist; brings up USB gadget
+# (ACM serial ttyGS0 + RNDIS usb0), then switch_root to Debian systemd.
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+BB=/bin/busybox
+
+log() {
+    echo "LDASP-INIT: $*" > /dev/kmsg 2>/dev/null
+    echo "LDASP-INIT: $*"
+}
+
+$BB mount -t devtmpfs devtmpfs /dev 2>/dev/null || $BB mount -t devtmpfs none /dev 2>/dev/null
+$BB mkdir -p /dev/pts /proc /sys /run /mnt /root
+$BB mount -t devpts devpts /dev/pts 2>/dev/null
+$BB mount -t proc proc /proc 2>/dev/null
+$BB mount -t sysfs sysfs /sys 2>/dev/null
+
+log "initramfs up ($(uname -r 2>/dev/null))"
+[ -r /proc/cmdline ] && log "cmdline: $(cat /proc/cmdline)"
+
+# ---- helpers ----
+part_dev() {
+    name="$1"
+    for d in /sys/class/block/*; do
+        [ -f "$d/uevent" ] || continue
+        devname=""
+        partname=""
+        while IFS='=' read -r k v; do
+            case "$k" in
+                DEVNAME) devname="$v" ;;
+                PARTNAME) partname="$v" ;;
+            esac
+        done < "$d/uevent"
+        if [ "$partname" = "$name" ] && [ -n "$devname" ]; then
+            echo "/dev/$devname"
+            return 0
+        fi
+    done
+    return 1
+}
+
+wait_part() {
+    name="$1"
+    i=0
+    while [ "$i" -lt 15 ]; do
+        dev=$(part_dev "$name")
+        if [ -n "$dev" ]; then
+            echo "$dev"
+            return 0
+        fi
+        i=$((i + 1))
+        sleep 1
+    done
+    return 1
+}
+
+emergency() {
+    log "EMERGENCY: $*"
+    $BB mkdir -p /dev
+    if [ -e /dev/ttyGS0 ]; then
+        echo "LDASP emergency shell on ttyGS0 ($*)" > /dev/ttyGS0
+        exec $BB setsid $BB sh -c 'exec /bin/busybox sh < /dev/ttyGS0 > /dev/ttyGS0 2>&1'
+    fi
+    while true; do sleep 3600; done
+}
+
+# ---- USB gadget first (so serial/shell works even if root mount fails) ----
+setup_gadget() {
+    $BB mkdir -p /sys/kernel/config 2>/dev/null
+    $BB mount -t configfs none /sys/kernel/config 2>/dev/null
+    G=/sys/kernel/config/usb_gadget/ldasp
+    $BB mkdir -p "$G" 2>/dev/null
+    echo 0x18d1 > "$G/idVendor" 2>/dev/null
+    echo 0x4ee7 > "$G/idProduct" 2>/dev/null
+    echo 0x0100 > "$G/bcdDevice" 2>/dev/null
+    echo 0x0200 > "$G/bcdUSB" 2>/dev/null
+    $BB mkdir -p "$G/strings/0x409"
+    echo "LDASP0001" > "$G/strings/0x409/serialnumber" 2>/dev/null
+    echo "LDASP" > "$G/strings/0x409/manufacturer" 2>/dev/null
+    echo "LDASP Debian (Mi 6)" > "$G/strings/0x409/product" 2>/dev/null
+    $BB mkdir -p "$G/configs/c.1/strings/0x409"
+    echo "LDASP ACM + RNDIS" > "$G/configs/c.1/strings/0x409/configuration" 2>/dev/null
+    echo 500 > "$G/configs/c.1/MaxPower" 2>/dev/null
+    $BB mkdir -p "$G/functions/acm.usb0" 2>/dev/null
+    $BB mkdir -p "$G/functions/rndis.usb0" 2>/dev/null
+    echo usb0 > "$G/functions/rndis.usb0/ifname" 2>/dev/null
+    $BB ln -s "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0" 2>/dev/null
+    $BB ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0" 2>/dev/null
+    UDC=""
+    i=0
+    while [ "$i" -lt 20 ]; do
+        for u in /sys/class/udc/*; do
+            [ -e "$u" ] || continue
+            UDC="${u##*/}"
+            break
+        done
+        [ -n "$UDC" ] && break
+        i=$((i + 1))
+        sleep 1
+    done
+    if [ -n "$UDC" ]; then
+        echo "$UDC" > "$G/UDC" 2>/dev/null
+        log "USB gadget bound to UDC $UDC"
+    else
+        log "WARNING: no UDC found, USB gadget disabled"
+    fi
+}
+
+setup_gadget
+
+# ---- locate and mount root ----
+SYSDEV=$(wait_part system)
+if [ -z "$SYSDEV" ]; then
+    SYSDEV=$($BB findfs LABEL=ldasp-system 2>/dev/null)
+fi
+[ -n "$SYSDEV" ] || emergency "cannot find system partition (PARTNAME=system)"
+log "system partition: $SYSDEV"
+
+$BB mkdir -p /root
+if ! $BB mount -t ext4 -o rw,noatime "$SYSDEV" /root 2>/dev/null; then
+    $BB mount -t ext4 -o ro,noatime "$SYSDEV" /root 2>/dev/null || emergency "failed to mount $SYSDEV"
+    log "WARNING: root mounted read-only"
+fi
+[ -x /root/sbin/init ] || emergency "no /sbin/init on $SYSDEV"
+
+# ---- vendor (cust) ----
+VDEV=$(wait_part cust)
+if [ -n "$VDEV" ]; then
+    $BB mount -t ext4 -o ro,noatime "$VDEV" /root/vendor 2>/dev/null || log "WARNING: vendor mount failed ($VDEV)"
+else
+    log "WARNING: no cust partition"
+fi
+
+# ---- persist ----
+PDEV=$(wait_part persist)
+if [ -n "$PDEV" ]; then
+    $BB mount -t ext4 -o rw,noatime,nodev,nosuid "$PDEV" /root/persist 2>/dev/null || log "WARNING: persist mount failed ($PDEV)"
+fi
+
+# ---- optional firmware partitions (only if dirs exist in vendor) ----
+DDEV=$(wait_part dsp)
+if [ -n "$DDEV" ] && [ -d /root/vendor/dsp ]; then
+    $BB mount -t ext4 -o ro,noatime "$DDEV" /root/vendor/dsp 2>/dev/null || true
+fi
+MDEV=$(wait_part modem)
+if [ -n "$MDEV" ] && [ -d /root/vendor/firmware_mnt ]; then
+    $BB mount -t vfat -o ro,shortname=lower,uid=1000,gid=1000 "$MDEV" /root/vendor/firmware_mnt 2>/dev/null || true
+fi
+BDEV=$(wait_part bluetooth)
+if [ -n "$BDEV" ] && [ -d /root/vendor/bt_firmware ]; then
+    $BB mount -t vfat -o ro,shortname=lower,uid=1000,gid=1000 "$BDEV" /root/vendor/bt_firmware 2>/dev/null || true
+fi
+
+log "root filesystems mounted"
+
+# ---- move mounts and switch root ----
+$BB mkdir -p /root/proc /root/sys /root/dev /root/run
+$BB mount --move /proc /root/proc 2>/dev/null
+$BB mount --move /sys /root/sys 2>/dev/null
+$BB mount --move /dev /root/dev 2>/dev/null
+
+log "switching root to Debian systemd"
+exec $BB switch_root /root /sbin/init
